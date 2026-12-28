@@ -27,6 +27,7 @@ jobs:
       NODE_ENV: test
       DATABASE_URL: postgresql://tms_next:tms_next@localhost:5432/tms_next
       AUTH_TOKEN_SECRET: ci-only-secret-not-for-deployment-000000000000000000000000
+      RUN_DB_INTEGRATION: "true"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
