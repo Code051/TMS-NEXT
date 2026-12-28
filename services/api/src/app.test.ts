@@ -88,3 +88,22 @@ describe("authenticated profile endpoint", () => {
     expect(response.json()).toMatchObject({ error: { code: "INVALID_SESSION" } });
   });
 });
+
+describe("admin API access gate", () => {
+  let app: FastifyInstance | undefined;
+  afterEach(async () => { await app?.close(); app = undefined; });
+
+  it("requires authentication before returning admin metrics", async () => {
+    app = await buildApp({ databaseCheck: async () => undefined });
+    const response = await app.inject({ method: "GET", url: "/v1/admin/overview" });
+    expect(response.statusCode).toBe(401);
+    expect(response.json()).toMatchObject({ error: { code: "UNAUTHORIZED" } });
+  });
+
+  it("requires authentication before returning node inventory", async () => {
+    app = await buildApp({ databaseCheck: async () => undefined });
+    const response = await app.inject({ method: "GET", url: "/v1/admin/nodes" });
+    expect(response.statusCode).toBe(401);
+    expect(response.json()).toMatchObject({ error: { code: "UNAUTHORIZED" } });
+  });
+});
