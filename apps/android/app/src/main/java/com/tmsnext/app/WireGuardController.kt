@@ -16,10 +16,11 @@ import java.nio.charset.StandardCharsets
  * are generated and retained by the client and must never be uploaded.
  */
 class WireGuardController(context: Context) {
-    private val backend = GoBackend(context.applicationContext)
+    private val appContext = context.applicationContext
+    private val backend = GoBackend(appContext)
     private val tunnel = TmsTunnel()
 
-    fun permissionIntent(): Intent? = GoBackend.VpnService.prepare(context.applicationContext)
+    fun permissionIntent(): Intent? = GoBackend.VpnService.prepare(appContext)
 
     suspend fun connect(configuration: String): Tunnel.State = withContext(Dispatchers.IO) {
         require(configuration.isNotBlank()) { "پیکربندی تونل خالی است." }
