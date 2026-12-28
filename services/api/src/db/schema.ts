@@ -6,11 +6,21 @@ export const nodeStatus = pgEnum("node_status", ["provisioning", "online", "offl
 
 export const users = pgTable("users", {
   id: uuid("id").defaultRandom().primaryKey(),
-  phoneE164: varchar("phone_e164", { length: 20 }).notNull().unique(),
-  displayName: varchar("display_name", { length: 120 }),
+  email: varchar("email", { length: 254 }).notNull().unique(),
+  passwordHash: text("password_hash").notNull(),
+  displayName: varchar("display_name", { length: 120 }).notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull()
 });
+
+export const sessions = pgTable("sessions", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  refreshTokenHash: varchar("refresh_token_hash", { length: 128 }).notNull().unique(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  revokedAt: timestamp("revoked_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull()
+}, (table) => [index("sessions_user_id_idx").on(table.userId), index("sessions_expiry_idx").on(table.expiresAt)]);
 
 export const devices = pgTable("devices", {
   id: uuid("id").defaultRandom().primaryKey(),
