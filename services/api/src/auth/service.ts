@@ -27,6 +27,8 @@ async function verifyPassword(password: string, encoded: string): Promise<boolea
   } catch { return false; }
 }
 
+const dummyPasswordHashPromise = hashPassword("tms-next-invalid-account-dummy-password");
+
 function digest(value: string): string {
   return createHash("sha256").update(value).digest("hex");
 }
@@ -68,7 +70,11 @@ export async function loginWithPassword(input: { email: string; password: string
     [input.email]
   );
   const user = result.rows[0] as { id: string; email: string; password_hash: string; displayName: string; role: "user" | "admin" | "super_admin"; createdAt: Date } | undefined;
-  if (!user || !(await verifyPassword(input.password, user.password_hash))) return null;
+  if (!user) {
+    await verifyPassword(input.password, await dummyPasswordHashPromise);
+    return null;
+  }
+  if (!(await verifyPassword(input.password, user.password_hash))) return null;
   const tokens = await issueSession(user.id);
   return { user: { id: user.id, email: user.email, displayName: user.displayName, role: user.role, createdAt: user.createdAt.toISOString() }, ...tokens };
 }
