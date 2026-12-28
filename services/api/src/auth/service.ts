@@ -66,7 +66,7 @@ export async function registerWithPassword(input: { email: string; password: str
 
 export async function loginWithPassword(input: { email: string; password: string }) {
   const result = await pool.query(
-    "SELECT id, email, password_hash, display_name AS \"displayName\", created_at AS \"createdAt\" FROM users WHERE email = $1 LIMIT 1",
+    "SELECT id, email, password_hash, display_name AS \"displayName\", role, created_at AS \"createdAt\" FROM users WHERE email = $1 LIMIT 1",
     [input.email]
   );
   const user = result.rows[0] as { id: string; email: string; password_hash: string; displayName: string; role: "user" | "admin" | "super_admin"; createdAt: Date } | undefined;
