@@ -1,27 +1,27 @@
 import { z } from "zod";
 
-export const phoneE164Schema = z.string().regex(/^\+[1-9]\d{7,14}$/, "Phone number must use E.164 format");
+export const emailSchema = z.string().trim().email().max(254).transform((value) => value.toLowerCase());
+export const passwordSchema = z.string().min(12, "Password must contain at least 12 characters").max(128);
 
-export const requestOtpSchema = z.object({
-  phone: phoneE164Schema,
-  purpose: z.enum(["login", "register"]).default("login")
+export const registerSchema = z.object({
+  email: emailSchema,
+  password: passwordSchema,
+  displayName: z.string().trim().min(2).max(120)
 }).strict();
 
-export const verifyOtpSchema = z.object({
-  phone: phoneE164Schema,
-  challengeId: z.string().uuid(),
-  code: z.string().regex(/^\d{6}$/, "OTP must contain exactly 6 digits"),
-  device: z.object({
-    name: z.string().trim().min(1).max(120),
-    platform: z.enum(["android", "windows"]),
-    publicKey: z.string().min(32).max(4096).optional()
-  }).strict()
+export const loginSchema = z.object({
+  email: emailSchema,
+  password: z.string().min(1).max(128)
+}).strict();
+
+export const refreshSessionSchema = z.object({
+  refreshToken: z.string().min(32).max(512)
 }).strict();
 
 export const userProfileSchema = z.object({
   id: z.string().uuid(),
-  phone: phoneE164Schema,
-  displayName: z.string().trim().min(1).max(120).nullable(),
+  email: emailSchema,
+  displayName: z.string().trim().min(2).max(120),
   createdAt: z.string().datetime()
 });
 
@@ -33,7 +33,8 @@ export const apiErrorSchema = z.object({
   })
 });
 
-export type RequestOtpInput = z.infer<typeof requestOtpSchema>;
-export type VerifyOtpInput = z.infer<typeof verifyOtpSchema>;
+export type RegisterInput = z.infer<typeof registerSchema>;
+export type LoginInput = z.infer<typeof loginSchema>;
+export type RefreshSessionInput = z.infer<typeof refreshSessionSchema>;
 export type UserProfile = z.infer<typeof userProfileSchema>;
 export type ApiError = z.infer<typeof apiErrorSchema>;
