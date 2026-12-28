@@ -1,14 +1,28 @@
 import Fastify, { type FastifyInstance } from "fastify";
 import helmet from "@fastify/helmet";
 import rateLimit from "@fastify/rate-limit";
+import { z } from "zod";
 import { env } from "./config/env.js";
 import { checkDatabase } from "./db/client.js";
+import { loginWithPassword, registerWithPassword, revokeRefreshToken, rotateRefreshToken } from "./auth/service.js";
+
+const emailSchema = z.string().trim().email().max(254).transform((value) => value.toLowerCase());
+const registerBody = z.object({
+  email: emailSchema,
+  password: z.string().min(12).max(128),
+  displayName: z.string().trim().min(2).max(120)
+}).strict();
+const loginBody = z.object({
+  email: emailSchema,
+  password: z.string().min(1).max(128)
+}).strict();
+const refreshBody = z.object({ refreshToken: z.string().min(32).max(512) }).strict();
 
 export interface AppOptions { databaseCheck?: () => Promise<void>; }
 
 export async function buildApp(options: AppOptions = {}): Promise<FastifyInstance> {
   const app = Fastify({
-    logger: { level: env.LOG_LEVEL, redact: ["req.headers.authorization", "req.headers.cookie"] },
+    logger: { level: env.LOG_LEVEL, redact: ["req.headers.authorization", "req.headers.cookie", "req.body.password", "req.body.refreshToken"] },
     trustProxy: false,
     bodyLimit: 1_048_576
   });
@@ -24,6 +38,55 @@ export async function buildApp(options: AppOptions = {}): Promise<FastifyInstanc
       return reply.code(503).send({ status: "not_ready", dependencies: { database: "unavailable" } });
     }
   });
-  app.get("/v1/meta", async () => ({ name: "TMS NEXT API", version: "0.1.0", apiVersion: "v1" }));
+  app.get("/v1/meta", async () => ({ name: "TMS NEXT API", version: "0.1.0", apiVersion: "v1", authentication: "email_password" }));
+
+  app.post("/v1/auth/register", { config: { rateLimit: { max: 5, timeWindow: "15 minutes" } } }, async (request, reply) => {
+    const parsed = registerBody.safeParse(request.body);
+    if (!parsed.success) return reply.code(400).send({ error: { code: "INVALID_INPUT", message: "اطلاعات ثبت‌نام معتبر نیست." } });
+    try {
+      const result = await registerWithPassword(parsed.data);
+      return reply.code(201).send(result);
+    } catch (error) {
+      if (typeof error === "object" && error !== null && "code" in error && error.code === "23505") {
+        return reply.code(409).send({ error: { code: "EMAIL_ALREADY_REGISTERED", message: "این ایمیل قبلاً ثبت شده است." } });
+      }
+      request.log.error({ err: error }, "Registration failed");
+      return reply.code(500).send({ error: { code: "REGISTRATION_FAILED", message: "ثبت‌نام در حال حاضر انجام نشد." } });
+    }
+  });
+
+  app.post("/v1/auth/login", { config: { rateLimit: { max: 8, timeWindow: "15 minutes" } } }, async (request, reply) => {
+    const parsed = loginBody.safeParse(request.body);
+    if (!parsed.success) return reply.code(400).send({ error: { code: "INVALID_INPUT", message: "ایمیل یا رمز عبور معتبر نیست." } });
+    try {
+      const result = await loginWithPassword(parsed.data);
+      if (!result) return reply.code(401).send({ error: { code: "INVALID_CREDENTIALS", message: "ایمیل یا رمز عبور اشتباه است." } });
+      return reply.send(result);
+    } catch (error) {
+      request.log.error({ err: error }, "Login failed");
+      return reply.code(500).send({ error: { code: "LOGIN_FAILED", message: "ورود در حال حاضر انجام نشد." } });
+    }
+  });
+
+  app.post("/v1/auth/refresh", { config: { rateLimit: { max: 20, timeWindow: "15 minutes" } } }, async (request, reply) => {
+    const parsed = refreshBody.safeParse(request.body);
+    if (!parsed.success) return reply.code(400).send({ error: { code: "INVALID_INPUT", message: "توکن تمدید معتبر نیست." } });
+    try {
+      const result = await rotateRefreshToken(parsed.data.refreshToken);
+      if (!result) return reply.code(401).send({ error: { code: "INVALID_SESSION", message: "نشست معتبر نیست یا منقضی شده است." } });
+      return reply.send(result);
+    } catch (error) {
+      request.log.error({ err: error }, "Session refresh failed");
+      return reply.code(500).send({ error: { code: "REFRESH_FAILED", message: "تمدید نشست در حال حاضر انجام نشد." } });
+    }
+  });
+
+  app.post("/v1/auth/logout", async (request, reply) => {
+    const parsed = refreshBody.safeParse(request.body);
+    if (!parsed.success) return reply.code(400).send({ error: { code: "INVALID_INPUT", message: "توکن نشست معتبر نیست." } });
+    await revokeRefreshToken(parsed.data.refreshToken);
+    return reply.code(204).send();
+  });
+
   return app;
 }
