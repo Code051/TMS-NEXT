@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.IO;
 using System.Security.Cryptography;
 using System.Text;
 
@@ -31,10 +32,24 @@ public sealed class WireGuardServiceManager
             Encoding.UTF8.GetBytes(configuration),
             entropy,
             DataProtectionScope.LocalMachine);
-        var configPath = Path.Combine(_configDirectory, $"{TunnelName}.conf.dpapi");
-        await File.WriteAllBytesAsync(configPath, protectedConfig, cancellationToken);
+        var protectedPath = Path.Combine(_configDirectory, $"{TunnelName}.conf.dpapi");
+        await File.WriteAllBytesAsync(protectedPath, protectedConfig, cancellationToken);
 
-        await RunElevatedAsync(executable, ["/installtunnelservice", configPath], cancellationToken);
+        // wireguard.exe expects a plaintext .conf input and encrypts the installed
+        // service configuration itself. Never pass the DPAPI container as a .conf.
+        var temporaryConfigPath = Path.Combine(Path.GetTempPath(), $"{TunnelName}-{Guid.NewGuid():N}.conf");
+        try
+        {
+            var plaintext = ProtectedData.Unprotect(protectedConfig, entropy, DataProtectionScope.LocalMachine);
+            await File.WriteAllBytesAsync(temporaryConfigPath, plaintext, cancellationToken);
+            CryptographicOperations.ZeroMemory(plaintext);
+            await RunElevatedAsync(executable, ["/installtunnelservice", temporaryConfigPath], cancellationToken);
+        }
+        finally
+        {
+            if (File.Exists(temporaryConfigPath))
+                File.Delete(temporaryConfigPath);
+        }
     }
 
     public async Task UninstallAsync(CancellationToken cancellationToken = default)
