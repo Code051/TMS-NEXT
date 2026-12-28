@@ -194,8 +194,12 @@ private suspend fun ensureDeviceEnrollment(
     identityStore: WireGuardIdentityStore,
     session: AuthSession
 ): Boolean {
-    if (!identityStore.deviceId().isNullOrBlank()) return false
     val identity = identityStore.getOrCreate()
+    val existing = api.listDevices(session.accessToken).firstOrNull { it.publicKey == identity.publicKey }
+    if (existing != null) {
+        identityStore.saveDeviceId(existing.id)
+        return false
+    }
     val deviceName = "${Build.MANUFACTURER} ${Build.MODEL}".trim().take(120).ifBlank { "Android device" }
     val device = api.enrollDevice(session.accessToken, deviceName, identity.publicKey)
     identityStore.saveDeviceId(device.id)
