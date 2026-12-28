@@ -17,7 +17,7 @@ data class TmsUser(
     val role: String
 )
 
-data class EnrolledDevice(val id: String, val deviceName: String, val platform: String, val status: String)\n\ndata class AuthSession(
+data class EnrolledDevice(val id: String, val deviceName: String, val platform: String, val status: String, val publicKey: String = "")\n\ndata class AuthSession(
     val user: TmsUser,
     val accessToken: String,
     val refreshToken: String,
@@ -51,6 +51,29 @@ class AuthApi {
         }
     }
 
+    suspend fun listDevices(accessToken: String): List<EnrolledDevice> = withContext(Dispatchers.IO) {
+        val request = Request.Builder()
+            .url("$baseUrl/v1/devices")
+            .header("Authorization", "Bearer $accessToken")
+            .get()
+            .build()
+        http.newCall(request).execute().use { response ->
+            val raw = response.body?.string()
+            if (!response.isSuccessful) throw apiError(response.code, raw)
+            val array = JSONObject(raw ?: throw IOException("پاسخ سرور خالی است.")).getJSONArray("devices")
+            (0 until array.length()).map { index ->
+                val item = array.getJSONObject(index)
+                EnrolledDevice(
+                    id = item.getString("id"),
+                    deviceName = item.getString("deviceName"),
+                    platform = item.getString("platform"),
+                    status = item.getString("status"),
+                    publicKey = item.optString("publicKey", "")
+                )
+            }
+        }
+    }
+
     suspend fun enrollDevice(accessToken: String, deviceName: String, publicKey: String): EnrolledDevice =
         withContext(Dispatchers.IO) {
             val payload = JSONObject()
@@ -71,7 +94,8 @@ class AuthApi {
                     id = device.getString("id"),
                     deviceName = device.getString("deviceName"),
                     platform = device.getString("platform"),
-                    status = device.getString("status")
+                    status = device.getString("status"),
+                    publicKey = device.optString("publicKey", publicKey)
                 )
             }
         }
