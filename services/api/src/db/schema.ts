@@ -1,4 +1,5 @@
-import { pgTable, pgEnum, uuid, varchar, text, timestamp, jsonb, index } from "drizzle-orm/pg-core";
+import { pgTable, pgEnum, uuid, varchar, text, timestamp, jsonb, index, uniqueIndex } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
 
 export const deviceStatus = pgEnum("device_status", ["pending", "active", "revoked"]);
 export const subscriptionStatus = pgEnum("subscription_status", ["trial", "active", "expired", "suspended"]);
@@ -33,7 +34,7 @@ export const devices = pgTable("devices", {
   status: deviceStatus("status").default("pending").notNull(),
   lastSeenAt: timestamp("last_seen_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull()
-}, (table) => [index("devices_user_id_idx").on(table.userId)]);
+}, (table) => [index("devices_user_id_idx").on(table.userId), uniqueIndex("devices_public_key_unique_idx").on(table.publicKey).where(sql`${table.publicKey} IS NOT NULL`)]);
 
 export const subscriptions = pgTable("subscriptions", {
   id: uuid("id").defaultRandom().primaryKey(),
