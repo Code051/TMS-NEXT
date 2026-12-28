@@ -3,12 +3,14 @@ import { pgTable, pgEnum, uuid, varchar, text, timestamp, jsonb, index } from "d
 export const deviceStatus = pgEnum("device_status", ["pending", "active", "revoked"]);
 export const subscriptionStatus = pgEnum("subscription_status", ["trial", "active", "expired", "suspended"]);
 export const nodeStatus = pgEnum("node_status", ["provisioning", "online", "offline", "maintenance"]);
+export const userRole = pgEnum("user_role", ["user", "admin", "super_admin"]);
 
 export const users = pgTable("users", {
   id: uuid("id").defaultRandom().primaryKey(),
   email: varchar("email", { length: 254 }).notNull().unique(),
   passwordHash: text("password_hash").notNull(),
   displayName: varchar("display_name", { length: 120 }).notNull(),
+  role: userRole("role").default("user").notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull()
 });
