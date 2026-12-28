@@ -17,6 +17,12 @@ const loginBody = z.object({
   password: z.string().min(1).max(128)
 }).strict();
 const refreshBody = z.object({ refreshToken: z.string().min(32).max(512) }).strict();
+const createNodeBody = z.object({
+  code: z.string().trim().min(2).max(64).regex(/^[A-Za-z0-9._-]+$/),
+  displayName: z.string().trim().min(2).max(120),
+  regionCode: z.string().trim().toUpperCase().regex(/^[A-Z0-9-]{2,8}$/),
+  endpointHost: z.string().trim().min(1).max(255).optional()
+}).strict();
 
 export interface AppOptions { databaseCheck?: () => Promise<void>; }
 
@@ -115,6 +121,40 @@ export async function buildApp(options: AppOptions = {}): Promise<FastifyInstanc
     if (actor.role !== "admin" && actor.role !== "super_admin") return reply.code(403).send({ error: { code: "FORBIDDEN", message: "دسترسی مدیر لازم است." } });
     const result = await pool.query('SELECT id, code, display_name AS "displayName", region_code AS "regionCode", status, endpoint_host AS "endpointHost", created_at AS "createdAt" FROM nodes ORDER BY created_at DESC LIMIT 200');
     return reply.send({ nodes: result.rows });
+  });
+
+  app.post("/v1/admin/nodes", async (request, reply) => {
+    const authorization = request.headers.authorization;
+    if (!authorization?.startsWith("Bearer ")) return reply.code(401).send({ error: { code: "UNAUTHORIZED", message: "برای ادامه وارد حساب کاربری شوید." } });
+    const actor = await authenticateAccessToken(authorization.slice(7));
+    if (!actor) return reply.code(401).send({ error: { code: "INVALID_SESSION", message: "نشست معتبر نیست یا منقضی شده است." } });
+    if (actor.role !== "admin" && actor.role !== "super_admin") return reply.code(403).send({ error: { code: "FORBIDDEN", message: "دسترسی مدیر لازم است." } });
+    const parsed = createNodeBody.safeParse(request.body);
+    if (!parsed.success) return reply.code(400).send({ error: { code: "INVALID_INPUT", message: "اطلاعات سرور معتبر نیست." } });
+    const client = await pool.connect();
+    try {
+      await client.query("BEGIN");
+      const inserted = await client.query(
+        'INSERT INTO nodes (code, display_name, region_code, endpoint_host) VALUES ($1, $2, $3, $4) RETURNING id, code, display_name AS "displayName", region_code AS "regionCode", status, endpoint_host AS "endpointHost", created_at AS "createdAt"',
+        [parsed.data.code, parsed.data.displayName, parsed.data.regionCode, parsed.data.endpointHost ?? null]
+      );
+      const node = inserted.rows[0];
+      await client.query(
+        "INSERT INTO audit_events (actor_user_id, action, resource_type, resource_id, metadata) VALUES ($1, $2, $3, $4, $5)",
+        [actor.id, "node.created", "node", node.id, JSON.stringify({ code: node.code, regionCode: node.regionCode })]
+      );
+      await client.query("COMMIT");
+      return reply.code(201).send({ node });
+    } catch (error) {
+      await client.query("ROLLBACK");
+      if (typeof error === "object" && error !== null && "code" in error && error.code === "23505") {
+        return reply.code(409).send({ error: { code: "NODE_CODE_EXISTS", message: "شناسه این سرور قبلاً ثبت شده است." } });
+      }
+      request.log.error({ err: error }, "Node creation failed");
+      return reply.code(500).send({ error: { code: "NODE_CREATE_FAILED", message: "ثبت سرور انجام نشد." } });
+    } finally {
+      client.release();
+    }
   });
 
   app.post("/v1/auth/logout", async (request, reply) => {
