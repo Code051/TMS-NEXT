@@ -24,7 +24,12 @@ const REFRESH_TTL = 30 * 24 * 60 * 60;
 const PBKDF2_ITERATIONS = 310_000;
 
 function json(data: unknown, status = 200, headers: HeadersInit = {}): Response {
-  return new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff", "referrer-policy": "no-referrer", ...headers } });
+  const responseHeaders = new Headers(headers);
+  responseHeaders.set("content-type", "application/json; charset=utf-8");
+  responseHeaders.set("cache-control", "no-store");
+  responseHeaders.set("x-content-type-options", "nosniff");
+  responseHeaders.set("referrer-policy", "no-referrer");
+  return new Response(JSON.stringify(data), { status, headers: responseHeaders });
 }
 function b64url(bytes: Uint8Array): string {
   let binary = "";
@@ -120,6 +125,7 @@ export default {
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers });
     const url = new URL(request.url);
     const path = url.pathname;
+    if ((path.startsWith("/v1/auth/") || path.startsWith("/v1/admin/")) && (typeof env.AUTH_TOKEN_SECRET !== "string" || env.AUTH_TOKEN_SECRET.length < 32)) return json({ error: { code: "AUTH_NOT_CONFIGURED", message: "سرویس احراز هویت هنوز پیکربندی نشده است." } }, 503, headers);
     try {
       if (request.method === "GET" && path === "/health/live") return json({ status: "ok", service: "tms-next-cloudflare-api" }, 200, headers);
       if (request.method === "GET" && path === "/health/ready") {
