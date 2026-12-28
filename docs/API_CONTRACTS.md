@@ -4,24 +4,30 @@ All client-facing endpoints are versioned under `/v1`. JSON request and response
 
 ## Authentication lifecycle
 
-1. A client registers with `POST /v1/auth/register`, providing an email address, a password, and a display name.
-2. A returning client signs in with `POST /v1/auth/login`, providing email and password.
-3. On success, the API issues a short-lived access token and a rotating refresh token. Refresh tokens are stored only as hashes server-side.
-4. `POST /v1/auth/refresh` rotates the refresh token; the previous token is invalidated.
-5. `POST /v1/auth/logout` revokes the active refresh session.
+Authentication is email-and-password only. Phone numbers, SMS, and one-time codes are not part of registration or login.
 
-Email addresses are normalized to lowercase. Passwords must contain at least 12 characters and are never stored or logged in plaintext. Password hashing must use a memory-hard password hashing algorithm (Argon2id preferred; scrypt is an acceptable built-in fallback) with unique salts and parameters kept current.
+- `POST /v1/auth/register`: `{ "email", "password", "displayName" }`. Passwords must be at least 12 characters. On success, returns the profile, a 15-minute bearer access token, and a random refresh token.
+- `POST /v1/auth/login`: `{ "email", "password" }`. Invalid email/password combinations return the same generic 401 response.
+- `POST /v1/auth/refresh`: `{ "refreshToken" }`. Rotates the refresh token and returns a new access/refresh pair.
+- `POST /v1/auth/logout`: `{ "refreshToken" }`. Revokes the supplied refresh session.
+- `GET /health/live`, `GET /health/ready`, and `GET /v1/meta` provide liveness, dependency readiness, and API metadata.
 
-## Security requirements
+Email addresses are trimmed and normalized to lowercase. Passwords are never stored or logged in plaintext. Password hashes use scrypt with a unique random salt and explicit cost parameters. Refresh tokens are random, stored only as SHA-256 hashes, and rotated transactionally. Access tokens are short-lived HS256 JWTs signed with a server-side secret.
 
-- Login failures must use generic messages that do not disclose whether an email is registered.
-- Apply rate limits to registration, login, refresh, and password recovery endpoints.
-- Access tokens are short-lived; refresh credentials are random, hashed at rest, and rotated on use.
-- Password recovery must use a verified email workflow with single-use, short-lived, hashed reset tokens. No SMS or phone-number verification is part of authentication.
-- Device revocation invalidates associated refresh sessions.
-- Admin endpoints require separate role checks and MFA; client tokens never grant administrative access.
+## Security requirements and current boundaries
+
+- Registration, login, and refresh endpoints have dedicated rate limits.
 - Do not log passwords, authorization headers, refresh credentials, or password-reset tokens.
+- Production requires a unique `AUTH_TOKEN_SECRET` of at least 32 characters and a secured PostgreSQL connection.
+- Password recovery is not implemented yet; when added, it must use verified email with single-use, short-lived, hashed reset tokens. No SMS or phone verification.
+- Device revocation must invalidate associated refresh sessions; this integration is not implemented yet.
+- Admin endpoints require separate role checks and MFA; the admin authorization system is not implemented yet.
+- VPN tunnel connectivity is a separate capability and requires device-level verification.
 
-## Current implementation boundary
+## Database migration
 
-The shared schemas and database model establish the email/password authentication contract. Authentication endpoints, secure password hashing, token issuance/rotation, email delivery for password recovery, and client integration must be implemented and integration-tested before being considered operational. VPN tunnel connectivity is a separate capability and requires device-level verification.
+Run migrations in order against an empty development database:
+1. `0000_initial.sql` creates the initial scaffold.
+2. `0001_email_password_auth.sql` replaces phone identity with email/password and adds refresh sessions.
+
+The second migration assumes the initial scaffold has no real user records. Back up any database with data before applying it.
