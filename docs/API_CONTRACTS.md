@@ -32,7 +32,7 @@ Email addresses are trimmed and normalized to lowercase. Passwords are never sto
 
 Run migrations in order against an empty development database:
 1. `0000_initial.sql` creates the initial scaffold.
-2. `0001_email_password_auth.sql` replaces phone identity with email/password and adds refresh sessions.
+2. `0001_email_password_auth.sql` is a compatibility no-op; the clean-room baseline already contains email/password identity and refresh sessions.
 3. `0002_user_roles.sql` adds the role column used by admin authorization.
 
 The second migration assumes the initial scaffold has no real user records. Back up any database with data before applying it.
