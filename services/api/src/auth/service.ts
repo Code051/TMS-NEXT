@@ -56,7 +56,7 @@ async function issueSession(userId: string) {
 export async function registerWithPassword(input: { email: string; password: string; displayName: string }) {
   const passwordHash = await hashPassword(input.password);
   const result = await pool.query(
-    "INSERT INTO users (email, password_hash, display_name) VALUES ($1, $2, $3) RETURNING id, email, display_name AS \"displayName\", created_at AS \"createdAt\"",
+    "INSERT INTO users (email, password_hash, display_name) VALUES ($1, $2, $3) RETURNING id, email, display_name AS \"displayName\", role, created_at AS \"createdAt\"",
     [input.email, passwordHash, input.displayName]
   );
   const user = result.rows[0] as { id: string; email: string; displayName: string; role: "user" | "admin" | "super_admin"; createdAt: Date };
