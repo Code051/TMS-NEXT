@@ -17,7 +17,9 @@ data class TmsUser(
     val role: String
 )
 
-data class EnrolledDevice(val id: String, val deviceName: String, val platform: String, val status: String, val publicKey: String = "")\n\ndata class AuthSession(
+data class EnrolledDevice(val id: String, val deviceName: String, val platform: String, val status: String, val publicKey: String = "")
+
+data class AuthSession(
     val user: TmsUser,
     val accessToken: String,
     val refreshToken: String,
