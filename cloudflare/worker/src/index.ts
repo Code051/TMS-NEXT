@@ -163,6 +163,37 @@ export default {
         if (input && typeof input.refreshToken === "string") await env.DB.prepare("UPDATE sessions SET revoked_at=? WHERE refresh_token_hash=? AND revoked_at IS NULL").bind(new Date().toISOString(), await sha256(input.refreshToken)).run();
         return new Response(null, { status: 204, headers });
       }
+      if (path.startsWith("/v1/admin/")) {
+        const claims = await authenticate(request, env);
+        if (!claims) return json({ error: { code: "UNAUTHORIZED", message: "برای ادامه وارد حساب کاربری شوید." } }, 401, headers);
+        if (claims.role !== "admin" && claims.role !== "super_admin") return json({ error: { code: "FORBIDDEN", message: "دسترسی مدیر لازم است." } }, 403, headers);
+        if (request.method === "GET" && path === "/v1/admin/overview") {
+          const [users, nodes, online, subscriptions] = await Promise.all([
+            env.DB.prepare("SELECT COUNT(*) AS total FROM users").first<{ total: number }>(),
+            env.DB.prepare("SELECT COUNT(*) AS total FROM nodes").first<{ total: number }>(),
+            env.DB.prepare("SELECT COUNT(*) AS total FROM nodes WHERE status='online'").first<{ total: number }>(),
+            env.DB.prepare("SELECT COUNT(*) AS total FROM subscriptions WHERE status='active' AND expires_at>?").bind(new Date().toISOString()).first<{ total: number }>()
+          ]);
+          return json({ overview: { totalUsers: users?.total ?? 0, totalNodes: nodes?.total ?? 0, onlineNodes: online?.total ?? 0, activeSubscriptions: subscriptions?.total ?? 0 } }, 200, headers);
+        }
+        if (request.method === "GET" && path === "/v1/admin/nodes") {
+          const result = await env.DB.prepare("SELECT id,code,display_name AS displayName,region_code AS regionCode,status,endpoint_host AS endpointHost,created_at AS createdAt FROM nodes ORDER BY created_at DESC LIMIT 200").all();
+          return json({ nodes: result.results }, 200, headers);
+        }
+        if (request.method === "POST" && path === "/v1/admin/nodes") {
+          const input = await body(request);
+          if (!input || typeof input.code !== "string" || !/^[A-Za-z0-9._-]{2,64}$/.test(input.code) || typeof input.displayName !== "string" || input.displayName.trim().length < 2 || input.displayName.trim().length > 120 || typeof input.regionCode !== "string" || !/^[A-Za-z0-9-]{2,8}$/.test(input.regionCode.trim()) || (input.endpointHost !== undefined && (typeof input.endpointHost !== "string" || input.endpointHost.length > 255)) || Object.keys(input).some((key) => !["code","displayName","regionCode","endpointHost"].includes(key))) return json({ error: { code: "INVALID_INPUT", message: "اطلاعات سرور معتبر نیست." } }, 400, headers);
+          const id = crypto.randomUUID();
+          const now = new Date().toISOString();
+          try {
+            await env.DB.prepare("INSERT INTO nodes (id,code,display_name,region_code,status,endpoint_host,created_at,updated_at) VALUES (?,?,?,?, 'provisioning',?,?,?)").bind(id,input.code,input.displayName.trim(),input.regionCode.trim().toUpperCase(),typeof input.endpointHost === "string" && input.endpointHost.trim() ? input.endpointHost.trim() : null,now,now).run();
+            await env.DB.prepare("INSERT INTO audit_events (id,actor_user_id,action,resource_type,resource_id,metadata_json,created_at) VALUES (?,?,?,?,?,?,?)").bind(crypto.randomUUID(),claims.sub,"node.created","node",id,JSON.stringify({ code: input.code, regionCode: input.regionCode }),now).run();
+          } catch {
+            return json({ error: { code: "NODE_CODE_EXISTS", message: "شناسه این سرور قبلاً ثبت شده است." } }, 409, headers);
+          }
+          return json({ node: { id, code: input.code, displayName: input.displayName.trim(), regionCode: input.regionCode.trim().toUpperCase(), status: "provisioning", endpointHost: input.endpointHost ?? null, createdAt: now } }, 201, headers);
+        }
+      }
       if (request.method === "GET" && path === "/v1/auth/me") {
         const claims = await authenticate(request, env);
         if (!claims) return json({ error: { code: "UNAUTHORIZED", message: "نشست معتبر نیست." } }, 401, headers);
