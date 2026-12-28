@@ -27,3 +27,41 @@ describe("TMS NEXT API", () => {
     expect(response.json()).toMatchObject({ status: "not_ready" });
   });
 });
+
+describe("email and password authentication routes", () => {
+  let app: FastifyInstance | undefined;
+  afterEach(async () => { await app?.close(); app = undefined; });
+
+  it("rejects registration with a weak password before touching the database", async () => {
+    app = await buildApp({ databaseCheck: async () => undefined });
+    const response = await app.inject({
+      method: "POST",
+      url: "/v1/auth/register",
+      payload: { email: "person@example.com", password: "short", displayName: "Test User" }
+    });
+    expect(response.statusCode).toBe(400);
+    expect(response.json()).toMatchObject({ error: { code: "INVALID_INPUT" } });
+  });
+
+  it("rejects login payloads that contain phone or OTP fields", async () => {
+    app = await buildApp({ databaseCheck: async () => undefined });
+    const response = await app.inject({
+      method: "POST",
+      url: "/v1/auth/login",
+      payload: { phone: "+989121234567", code: "123456" }
+    });
+    expect(response.statusCode).toBe(400);
+    expect(response.json()).toMatchObject({ error: { code: "INVALID_INPUT" } });
+  });
+
+  it("rejects malformed refresh tokens", async () => {
+    app = await buildApp({ databaseCheck: async () => undefined });
+    const response = await app.inject({
+      method: "POST",
+      url: "/v1/auth/refresh",
+      payload: { refreshToken: "short" }
+    });
+    expect(response.statusCode).toBe(400);
+    expect(response.json()).toMatchObject({ error: { code: "INVALID_INPUT" } });
+  });
+});
