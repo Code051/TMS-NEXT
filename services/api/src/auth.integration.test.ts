@@ -1,8 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { randomUUID } from "node:crypto";
 import type { FastifyInstance } from "fastify";
-import { buildApp } from "../app.js";
-import { pool } from "../db/client.js";
+import { buildApp } from "./app.js";
+import { pool } from "./db/client.js";
 
 const enabled = process.env.RUN_DB_INTEGRATION === "true";
 
