@@ -10,12 +10,14 @@ describe.skipIf(!enabled)("email/password auth integration", () => {
   let app: FastifyInstance;
   const email = `tms-${randomUUID()}@example.test`;
   const password = "TMS-next-Integration-Passphrase-2026";
+  const nodeCode = `test-${randomUUID()}`;
 
   beforeAll(async () => {
     app = await buildApp();
   });
 
   afterAll(async () => {
+    await pool.query("DELETE FROM nodes WHERE code = $1", [nodeCode]).catch(() => undefined);
     await pool.query("DELETE FROM users WHERE email = $1", [email]).catch(() => undefined);
     await app?.close();
     await pool.end();
@@ -50,6 +52,31 @@ describe.skipIf(!enabled)("email/password auth integration", () => {
     });
     expect(profile.statusCode).toBe(200);
     expect(profile.json().user).toMatchObject({ id: registration.user.id, role: "user" });
+
+    const forbiddenOverview = await app.inject({
+      method: "GET",
+      url: "/v1/admin/overview",
+      headers: { authorization: `Bearer ${registration.accessToken}` }
+    });
+    expect(forbiddenOverview.statusCode).toBe(403);
+
+    await pool.query("UPDATE users SET role = 'super_admin' WHERE id = $1", [registration.user.id]);
+    const overview = await app.inject({
+      method: "GET",
+      url: "/v1/admin/overview",
+      headers: { authorization: `Bearer ${registration.accessToken}` }
+    });
+    expect(overview.statusCode).toBe(200);
+    expect(overview.json().overview.totalUsers).toBeGreaterThan(0);
+
+    const createdNode = await app.inject({
+      method: "POST",
+      url: "/v1/admin/nodes",
+      headers: { authorization: `Bearer ${registration.accessToken}` },
+      payload: { code: nodeCode, displayName: "Integration Node", regionCode: "EU", endpointHost: "vpn.example.test" }
+    });
+    expect(createdNode.statusCode).toBe(201);
+    expect(createdNode.json().node).toMatchObject({ code: nodeCode, status: "provisioning" });
 
     const badLogin = await app.inject({
       method: "POST",
