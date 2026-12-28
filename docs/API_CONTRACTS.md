@@ -13,6 +13,7 @@ Authentication is email-and-password only. Phone numbers, SMS, and one-time code
 - `GET /v1/auth/me`: requires `Authorization: Bearer <accessToken>` and returns the current profile only if the token signature, expiry, and active database session are valid.
 - `GET /v1/admin/overview`: admin/super-admin only; returns aggregate user, node, online-node, and active-subscription counts.
 - `GET /v1/admin/nodes`: admin/super-admin only; returns the latest 200 node inventory records.
+- `POST /v1/admin/nodes`: admin/super-admin only; creates a node in `provisioning` state and writes an audit event in the same database transaction.
 - `GET /health/live`, `GET /health/ready`, and `GET /v1/meta` provide liveness, dependency readiness, and API metadata.
 
 Email addresses are trimmed and normalized to lowercase. Passwords are never stored or logged in plaintext. Password hashes use scrypt with a unique random salt and explicit cost parameters. Refresh tokens are random, stored only as SHA-256 hashes, and rotated transactionally. Access tokens are short-lived HS256 JWTs signed with a server-side secret.
