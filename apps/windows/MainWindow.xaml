@@ -67,7 +67,7 @@
             </Border>
             <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto">
                 <StackPanel Margin="48">
-                    <TextBlock Text="NETWORK / OVERVIEW" Foreground="#6FD6E7" FontSize="10" CharacterSpacing="160"/>
+                    <TextBlock Text="NETWORK / OVERVIEW" Foreground="#6FD6E7" FontSize="10"/>
                     <TextBlock x:Name="WelcomeText" Text="خوش آمدید" Foreground="#F1F4F8" FontSize="28" FontWeight="Bold" Margin="0,8,0,28"/>
                     <Border Background="#142231" BorderBrush="#D8B46A" BorderThickness="1" CornerRadius="18" Padding="26">
                         <StackPanel>
