@@ -4,7 +4,7 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
-val apiBaseUrl = providers.gradleProperty("TMS_API_BASE_URL").orElse("http://10.0.2.2:8080/").get()
+val apiBaseUrl = providers.gradleProperty("TMS_API_BASE_URL").orElse(providers.environmentVariable("TMS_API_BASE_URL").orElse("")).get()
 
 android {
     namespace = "com.tmsnext.app"
