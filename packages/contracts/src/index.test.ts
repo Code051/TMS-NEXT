@@ -1,20 +1,22 @@
 import { describe, expect, it } from "vitest";
-import { requestOtpSchema, verifyOtpSchema } from "./index.js";
+import { emailSchema, loginSchema, passwordSchema, registerSchema, refreshSessionSchema } from "./index.js";
 
-describe("shared authentication contracts", () => {
-  it("accepts Iranian phone numbers in E.164 format", () => {
-    expect(requestOtpSchema.safeParse({ phone: "+989121234567" }).success).toBe(true);
+describe("email and password contracts", () => {
+  it("normalizes email addresses", () => {
+    expect(emailSchema.parse("  USER@Example.COM ")).toBe("user@example.com");
   });
-
-  it("rejects local phone formats and unknown fields", () => {
-    expect(requestOtpSchema.safeParse({ phone: "09121234567" }).success).toBe(false);
-    expect(requestOtpSchema.safeParse({ phone: "+989121234567", admin: true }).success).toBe(false);
+  it("rejects malformed email addresses", () => {
+    expect(emailSchema.safeParse("not-an-email").success).toBe(false);
   });
-
-  it("requires a UUID challenge and six-digit OTP", () => {
-    const base = { phone: "+989121234567", challengeId: "2f6d2f3a-3e5a-4a1f-9f1e-123456789abc", code: "123456", device: { name: "Android", platform: "android" } };
-    expect(verifyOtpSchema.safeParse(base).success).toBe(true);
-    expect(verifyOtpSchema.safeParse({ ...base, code: "1234" }).success).toBe(false);
-    expect(verifyOtpSchema.safeParse({ ...base, challengeId: "not-a-uuid" }).success).toBe(false);
+  it("requires strong registration passwords", () => {
+    expect(passwordSchema.safeParse("short").success).toBe(false);
+    expect(registerSchema.safeParse({ email: "a@example.com", password: "A-very-strong-passphrase", displayName: "Ali" }).success).toBe(true);
+  });
+  it("validates login credentials", () => {
+    expect(loginSchema.safeParse({ email: "a@example.com", password: "x" }).success).toBe(true);
+    expect(loginSchema.safeParse({ email: "a@example.com", password: "" }).success).toBe(false);
+  });
+  it("requires an opaque refresh token", () => {
+    expect(refreshSessionSchema.safeParse({ refreshToken: "x".repeat(48) }).success).toBe(true);
   });
 });
