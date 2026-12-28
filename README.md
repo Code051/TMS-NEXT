@@ -23,6 +23,7 @@ This repository is in the foundation phase. The API, clients, and tunnel integra
 - Start the API: `npm run dev:api`.
 - Start the admin console in another terminal: `npm run dev -w @tms-next/admin`.
 - Build the Windows desktop client on Windows with .NET 8: `dotnet build apps/windows/TMSNext.Desktop.csproj --configuration Release`.
+- Build the Android debug APK from `apps/android`: `gradle :app:assembleDebug`. Set `-PTMS_API_BASE_URL=https://your-api-host/` for a deployed HTTPS API.
 - Set `TMS_API_BASE_URL` to the HTTPS API origin before distributing the Windows client. Its refresh token is protected with Windows DPAPI.
 - Apply database migrations in order before using authentication or admin APIs. The Vite dev server proxies `/v1` requests to `http://127.0.0.1:8080` by default; set `API_PROXY_TARGET` to override it.
 
