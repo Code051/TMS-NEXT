@@ -13,7 +13,7 @@
                         <Border Width="62" Height="62" CornerRadius="18" Background="#202D39" BorderBrush="#D8B46A" BorderThickness="1" HorizontalAlignment="Right">
                             <TextBlock Text="T•" Foreground="#E9CA88" FontSize="32" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
-                        <TextBlock Text="SECURE NETWORK CONTROL" Foreground="#6FD6E7" FontSize="10" CharacterSpacing="180" Margin="0,28,0,10"/>
+                        <TextBlock Text="SECURE NETWORK CONTROL" Foreground="#6FD6E7" FontSize="10" Margin="0,28,0,10"/>
                         <TextBlock Text="به شبکه آینده خوش آمدید" Foreground="#F1F4F8" FontSize="30" FontWeight="Bold"/>
                         <TextBlock Text="یک حساب کاربری بسازید یا وارد شوید تا به فضای کاربری TMS NEXT دسترسی پیدا کنید." Foreground="#8793A7" FontSize="13" TextWrapping="Wrap" LineHeight="26" Margin="0,12,0,28"/>
                         <TextBlock Text="ایمیل" Foreground="#C5CFDB" FontSize="12"/>
@@ -41,7 +41,7 @@
                         </Border>
                     </Grid>
                     <TextBlock Text="TMS NEXT" Foreground="#F1D99E" FontSize="22" FontWeight="Bold" HorizontalAlignment="Center" Margin="0,28,0,8"/>
-                    <TextBlock Text="ONE CONTROL PLANE. TWO PLATFORMS." Foreground="#738197" FontSize="9" CharacterSpacing="160" HorizontalAlignment="Center"/>
+                    <TextBlock Text="ONE CONTROL PLANE. TWO PLATFORMS." Foreground="#738197" FontSize="9" HorizontalAlignment="Center"/>
                 </StackPanel>
                 <TextBlock Grid.Row="1" Text="© 2026 TMS NEXT  ·  PRIVATE NETWORK EXPERIENCE" Foreground="#58677B" FontSize="9" HorizontalAlignment="Center" Margin="0,0,0,8"/>
             </Grid>
