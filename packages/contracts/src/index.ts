@@ -22,6 +22,7 @@ export const userProfileSchema = z.object({
   id: z.string().uuid(),
   email: emailSchema,
   displayName: z.string().trim().min(2).max(120),
+  role: z.enum(["user", "admin", "super_admin"]).optional(),
   createdAt: z.string().datetime()
 });
 
