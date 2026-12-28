@@ -1,0 +1,20 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: tms-next-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: tms_next
+      POSTGRES_USER: tms_next
+      POSTGRES_PASSWORD: change-me-local-only
+    ports:
+      - "5432:5432"
+    volumes:
+      - tms_next_postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tms_next -d tms_next"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+volumes:
+  tms_next_postgres:
