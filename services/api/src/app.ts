@@ -4,7 +4,7 @@ import rateLimit from "@fastify/rate-limit";
 import { z } from "zod";
 import { env } from "./config/env.js";
 import { checkDatabase } from "./db/client.js";
-import { loginWithPassword, registerWithPassword, revokeRefreshToken, rotateRefreshToken } from "./auth/service.js";
+import { authenticateAccessToken, loginWithPassword, registerWithPassword, revokeRefreshToken, rotateRefreshToken } from "./auth/service.js";
 
 const emailSchema = z.string().trim().email().max(254).transform((value) => value.toLowerCase());
 const registerBody = z.object({
@@ -79,6 +79,16 @@ export async function buildApp(options: AppOptions = {}): Promise<FastifyInstanc
       request.log.error({ err: error }, "Session refresh failed");
       return reply.code(500).send({ error: { code: "REFRESH_FAILED", message: "تمدید نشست در حال حاضر انجام نشد." } });
     }
+  });
+
+  app.get("/v1/auth/me", async (request, reply) => {
+    const authorization = request.headers.authorization;
+    if (!authorization?.startsWith("Bearer ")) {
+      return reply.code(401).send({ error: { code: "UNAUTHORIZED", message: "برای ادامه وارد حساب کاربری شوید." } });
+    }
+    const user = await authenticateAccessToken(authorization.slice(7));
+    if (!user) return reply.code(401).send({ error: { code: "INVALID_SESSION", message: "نشست معتبر نیست یا منقضی شده است." } });
+    return reply.send({ user });
   });
 
   app.post("/v1/auth/logout", async (request, reply) => {
