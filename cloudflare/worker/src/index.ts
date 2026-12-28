@@ -174,6 +174,43 @@ export default {
         if (input && typeof input.refreshToken === "string") await env.DB.prepare("UPDATE sessions SET revoked_at=? WHERE refresh_token_hash=? AND revoked_at IS NULL").bind(new Date().toISOString(), await sha256(input.refreshToken)).run();
         return new Response(null, { status: 204, headers });
       }
+
+      if (path === "/v1/devices") {
+        const claims = await authenticate(request, env);
+        if (!claims) return json({ error: { code: "UNAUTHORIZED", message: "برای ادامه وارد حساب کاربری شوید." } }, 401, headers);
+        if (request.method === "GET") {
+          const result = await env.DB.prepare("SELECT id,device_name AS deviceName,platform,public_key AS publicKey,status,last_seen_at AS lastSeenAt,created_at AS createdAt FROM devices WHERE user_id=? ORDER BY created_at DESC").bind(claims.sub).all();
+          return json({ devices: result.results }, 200, headers);
+        }
+        if (request.method === "POST") {
+          const input = await body(request);
+          if (!input || typeof input.deviceName !== "string" || input.deviceName.trim().length < 2 || input.deviceName.trim().length > 120 || (input.platform !== "android" && input.platform !== "windows") || typeof input.publicKey !== "string" || input.publicKey.length !== 44 || Object.keys(input).some((key) => !["deviceName","platform","publicKey"].includes(key))) return json({ error: { code: "INVALID_INPUT", message: "اطلاعات دستگاه معتبر نیست." } }, 400, headers);
+          let keyBytes: Uint8Array;
+          try { keyBytes = Uint8Array.from(atob(input.publicKey), (char) => char.charCodeAt(0)); } catch { return json({ error: { code: "INVALID_PUBLIC_KEY", message: "کلید عمومی WireGuard معتبر نیست." } }, 400, headers); }
+          if (keyBytes.length !== 32 || btoa(String.fromCharCode(...keyBytes)) !== input.publicKey) return json({ error: { code: "INVALID_PUBLIC_KEY", message: "کلید عمومی WireGuard معتبر نیست." } }, 400, headers);
+          const count = await env.DB.prepare("SELECT COUNT(*) AS total FROM devices WHERE user_id=? AND status IN ('pending','active')").bind(claims.sub).first<{ total: number }>();
+          if ((count?.total ?? 0) >= 10) return json({ error: { code: "DEVICE_LIMIT_REACHED", message: "حداکثر ۱۰ دستگاه فعال یا در انتظار ثبت مجاز است." } }, 409, headers);
+          const id = crypto.randomUUID();
+          const now = new Date().toISOString();
+          try {
+            await env.DB.prepare("INSERT INTO devices (id,user_id,device_name,platform,public_key,status,created_at) VALUES (?,?,?,?,?,'pending',?)").bind(id,claims.sub,input.deviceName.trim(),input.platform,input.publicKey,now).run();
+            await env.DB.prepare("INSERT INTO audit_events (id,actor_user_id,action,resource_type,resource_id,metadata_json,created_at) VALUES (?,?,?,?,?,?,?)").bind(crypto.randomUUID(),claims.sub,"device.enrolled","device",id,JSON.stringify({ platform: input.platform }),now).run();
+          } catch {
+            return json({ error: { code: "DEVICE_KEY_EXISTS", message: "این کلید عمومی قبلاً ثبت شده است." } }, 409, headers);
+          }
+          return json({ device: { id, deviceName: input.deviceName.trim(), platform: input.platform, publicKey: input.publicKey, status: "pending", createdAt: now } }, 201, headers);
+        }
+      }
+      const deviceMatch = path.match(/^\/v1\/devices\/([0-9a-f-]{36})$/i);
+      if (request.method === "DELETE" && deviceMatch) {
+        const claims = await authenticate(request, env);
+        if (!claims) return json({ error: { code: "UNAUTHORIZED", message: "برای ادامه وارد حساب کاربری شوید." } }, 401, headers);
+        const now = new Date().toISOString();
+        const result = await env.DB.prepare("UPDATE devices SET status='revoked' WHERE id=? AND user_id=? AND status!='revoked'").bind(deviceMatch[1],claims.sub).run();
+        if ((result.meta.changes ?? 0) !== 1) return json({ error: { code: "DEVICE_NOT_FOUND", message: "دستگاه پیدا نشد یا قبلاً لغو شده است." } }, 404, headers);
+        await env.DB.prepare("INSERT INTO audit_events (id,actor_user_id,action,resource_type,resource_id,created_at) VALUES (?,?,?,?,?,?)").bind(crypto.randomUUID(),claims.sub,"device.revoked","device",deviceMatch[1],now).run();
+        return new Response(null, { status: 204, headers });
+      }
       if (path.startsWith("/v1/admin/")) {
         const claims = await authenticate(request, env);
         if (!claims) return json({ error: { code: "UNAUTHORIZED", message: "برای ادامه وارد حساب کاربری شوید." } }, 401, headers);
