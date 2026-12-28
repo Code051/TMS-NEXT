@@ -1,6 +1,7 @@
 package com.tmsnext.app
 
 import android.os.Bundle
+import android.os.Build
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
@@ -49,6 +50,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         val tokenStore = SecureTokenStore(applicationContext)
         val api = AuthApi()
+        val identityStore = WireGuardIdentityStore(applicationContext)
         setContent {
             val colors = darkColorScheme(
                 primary = Color(0xFFD8B46A),
@@ -58,13 +60,13 @@ class MainActivity : ComponentActivity() {
                 onSurface = Color(0xFFEEF3FA),
                 secondary = Color(0xFF6FD6E7)
             )
-            MaterialTheme(colorScheme = colors) { TmsApp(api, tokenStore) }
+            MaterialTheme(colorScheme = colors) { TmsApp(api, tokenStore, identityStore) }
         }
     }
 }
 
 @Composable
-private fun TmsApp(api: AuthApi, tokenStore: SecureTokenStore) {
+private fun TmsApp(api: AuthApi, tokenStore: SecureTokenStore, identityStore: WireGuardIdentityStore) {
     var session by remember { mutableStateOf<AuthSession?>(null) }
     var registerMode by remember { mutableStateOf(false) }
     var email by remember { mutableStateOf("") }
@@ -81,6 +83,7 @@ private fun TmsApp(api: AuthApi, tokenStore: SecureTokenStore) {
             try {
                 val restored = api.refresh(saved)
                 tokenStore.save(restored.refreshToken)
+                ensureDeviceEnrollment(api, identityStore, restored)
                 session = restored
             } catch (_: Exception) {
                 tokenStore.clear()
@@ -132,6 +135,13 @@ private fun TmsApp(api: AuthApi, tokenStore: SecureTokenStore) {
                                     else api.login(email.trim(), password)
                                 tokenStore.save(result.refreshToken)
                                 session = result
+                                try {
+                                    val enrolled = ensureDeviceEnrollment(api, identityStore, result)
+                                    if (enrolled) { message = "دستگاه با موفقیت ثبت شد و در انتظار آماده‌سازی سرور است."; messageIsError = false }
+                                } catch (deviceError: Exception) {
+                                    message = "ورود موفق بود؛ ثبت دستگاه انجام نشد: ${deviceError.message ?: "خطای نامشخص"}"
+                                    messageIsError = true
+                                }
                                 password = ""
                             } catch (error: Exception) {
                                 message = error.message ?: "ارتباط با سرور برقرار نشد."
@@ -176,6 +186,20 @@ private fun TmsApp(api: AuthApi, tokenStore: SecureTokenStore) {
             )
         }
     }
+}
+
+
+private suspend fun ensureDeviceEnrollment(
+    api: AuthApi,
+    identityStore: WireGuardIdentityStore,
+    session: AuthSession
+): Boolean {
+    if (!identityStore.deviceId().isNullOrBlank()) return false
+    val identity = identityStore.getOrCreate()
+    val deviceName = "${Build.MANUFACTURER} ${Build.MODEL}".trim().take(120).ifBlank { "Android device" }
+    val device = api.enrollDevice(session.accessToken, deviceName, identity.publicKey)
+    identityStore.saveDeviceId(device.id)
+    return true
 }
 
 @Composable
