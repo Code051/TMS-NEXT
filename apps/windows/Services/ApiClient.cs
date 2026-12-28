@@ -13,7 +13,7 @@ public sealed class ApiClient
         var configured = Environment.GetEnvironmentVariable("TMS_API_BASE_URL") ?? "http://127.0.0.1:8080/";
         if (!Uri.TryCreate(configured, UriKind.Absolute, out var baseUri))
             throw new InvalidOperationException("TMS_API_BASE_URL must be an absolute URL.");
-        _http = new HttpClient { BaseAddress = baseUri };
+        _http = new HttpClient { BaseAddress = new Uri(baseUri.AbsoluteUri.EndsWith("/") ? baseUri.AbsoluteUri : baseUri.AbsoluteUri + "/") };
     }
 
     public Task<AuthResponse> LoginAsync(string email, string password, CancellationToken ct = default) =>
