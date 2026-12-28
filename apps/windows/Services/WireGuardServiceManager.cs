@@ -17,7 +17,7 @@ public sealed class WireGuardServiceManager
         "TMS NEXT",
         "WireGuard");
 
-    public bool IsInstalled => File.Exists(FindWireGuardExecutable());
+    public bool IsInstalled => FindSiblingExecutable("wireguard.exe") is not null;
 
     public async Task InstallAsync(string configuration, CancellationToken cancellationToken = default)
     {
