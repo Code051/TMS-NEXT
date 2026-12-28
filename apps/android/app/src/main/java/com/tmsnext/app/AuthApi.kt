@@ -17,7 +17,7 @@ data class TmsUser(
     val role: String
 )
 
-data class AuthSession(
+data class EnrolledDevice(val id: String, val deviceName: String, val platform: String, val status: String)\n\ndata class AuthSession(
     val user: TmsUser,
     val accessToken: String,
     val refreshToken: String,
@@ -50,6 +50,31 @@ class AuthApi {
             }
         }
     }
+
+    suspend fun enrollDevice(accessToken: String, deviceName: String, publicKey: String): EnrolledDevice =
+        withContext(Dispatchers.IO) {
+            val payload = JSONObject()
+                .put("deviceName", deviceName)
+                .put("platform", "android")
+                .put("publicKey", publicKey)
+            val body = payload.toString().toRequestBody(jsonType)
+            val request = Request.Builder()
+                .url("$baseUrl/v1/devices")
+                .header("Authorization", "Bearer $accessToken")
+                .post(body)
+                .build()
+            http.newCall(request).execute().use { response ->
+                val raw = response.body?.string()
+                if (!response.isSuccessful) throw apiError(response.code, raw)
+                val device = JSONObject(raw ?: throw IOException("پاسخ سرور خالی است.")).getJSONObject("device")
+                EnrolledDevice(
+                    id = device.getString("id"),
+                    deviceName = device.getString("deviceName"),
+                    platform = device.getString("platform"),
+                    status = device.getString("status")
+                )
+            }
+        }
 
     private suspend fun post(path: String, payload: JSONObject): AuthSession = withContext(Dispatchers.IO) {
         val body = payload.toString().toRequestBody(jsonType)
