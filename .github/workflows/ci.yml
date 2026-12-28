@@ -9,6 +9,24 @@ permissions:
 jobs:
   api:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: tms_next
+          POSTGRES_PASSWORD: tms_next
+          POSTGRES_DB: tms_next
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U tms_next -d tms_next"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      NODE_ENV: test
+      DATABASE_URL: postgresql://tms_next:tms_next@localhost:5432/tms_next
+      AUTH_TOKEN_SECRET: ci-only-secret-not-for-deployment-000000000000000000000000
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -17,5 +35,6 @@ jobs:
       - run: npm install
       - run: npm run typecheck
       - run: npm run db:check -w @tms-next/api
+      - run: npm run db:migrate -w @tms-next/api
       - run: npm test
       - run: npm run build
