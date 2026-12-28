@@ -77,6 +77,11 @@ describe.skipIf(!enabled)("email/password auth integration", () => {
     });
     expect(createdNode.statusCode).toBe(201);
     expect(createdNode.json().node).toMatchObject({ code: nodeCode, status: "provisioning" });
+    const audit = await pool.query(
+      "SELECT action FROM audit_events WHERE resource_type = 'node' AND resource_id = $1",
+      [createdNode.json().node.id]
+    );
+    expect(audit.rows[0]?.action).toBe("node.created");
 
     const badLogin = await app.inject({
       method: "POST",
