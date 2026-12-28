@@ -6,7 +6,7 @@ type Tokens = { accessToken: string; refreshToken: string; expiresIn: number; us
 type Overview = { totalUsers: number; totalNodes: number; onlineNodes: number; activeSubscriptions: number };
 type NodeRecord = { id: string; code: string; displayName: string; regionCode: string; status: string; endpointHost: string | null };
 
-const apiBase = import.meta.env.VITE_API_BASE_URL ?? "";
+const apiBase = "";
 async function api<T>(path: string, init: RequestInit = {}, token?: string): Promise<T> {
   const headers = new Headers(init.headers);
   headers.set("Content-Type", "application/json");
