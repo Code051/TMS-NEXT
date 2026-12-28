@@ -114,7 +114,7 @@ export async function revokeRefreshToken(refreshToken: string): Promise<void> {
   await pool.query("UPDATE sessions SET revoked_at = now() WHERE refresh_token_hash = $1 AND revoked_at IS NULL", [digest(refreshToken)]);
 }
 
-export async function authenticateAccessToken(token: string): Promise<{ id: string; email: string; displayName: string; createdAt: string } | null> {
+export async function authenticateAccessToken(token: string): Promise<{ id: string; email: string; displayName: string; role: "user" | "admin" | "super_admin"; createdAt: string } | null> {
   const parts = token.split(".");
   if (parts.length !== 3) return null;
   const [headerPart, payloadPart, signaturePart] = parts;
