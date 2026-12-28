@@ -57,7 +57,7 @@ export async function registerWithPassword(input: { email: string; password: str
     "INSERT INTO users (email, password_hash, display_name) VALUES ($1, $2, $3) RETURNING id, email, display_name AS \"displayName\", created_at AS \"createdAt\"",
     [input.email, passwordHash, input.displayName]
   );
-  const user = result.rows[0] as { id: string; email: string; displayName: string; createdAt: Date };
+  const user = result.rows[0] as { id: string; email: string; displayName: string; role: "user" | "admin" | "super_admin"; createdAt: Date };
   const tokens = await issueSession(user.id);
   return { user: { ...user, createdAt: user.createdAt.toISOString() }, ...tokens };
 }
@@ -67,10 +67,10 @@ export async function loginWithPassword(input: { email: string; password: string
     "SELECT id, email, password_hash, display_name AS \"displayName\", created_at AS \"createdAt\" FROM users WHERE email = $1 LIMIT 1",
     [input.email]
   );
-  const user = result.rows[0] as { id: string; email: string; password_hash: string; displayName: string; createdAt: Date } | undefined;
+  const user = result.rows[0] as { id: string; email: string; password_hash: string; displayName: string; role: "user" | "admin" | "super_admin"; createdAt: Date } | undefined;
   if (!user || !(await verifyPassword(input.password, user.password_hash))) return null;
   const tokens = await issueSession(user.id);
-  return { user: { id: user.id, email: user.email, displayName: user.displayName, createdAt: user.createdAt.toISOString() }, ...tokens };
+  return { user: { id: user.id, email: user.email, displayName: user.displayName, role: user.role, createdAt: user.createdAt.toISOString() }, ...tokens };
 }
 
 export async function rotateRefreshToken(refreshToken: string) {
