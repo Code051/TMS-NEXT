@@ -133,15 +133,15 @@ export async function authenticateAccessToken(token: string): Promise<{ id: stri
         typeof payload.exp !== "number" || payload.exp <= Math.floor(Date.now() / 1000) ||
         typeof payload.iat !== "number" || payload.iat > Math.floor(Date.now() / 1000) + 60) return null;
     const result = await pool.query(
-      `SELECT u.id, u.email, u.display_name AS "displayName", u.created_at AS "createdAt"
+      `SELECT u.id, u.email, u.display_name AS "displayName", u.role, u.created_at AS "createdAt"
        FROM sessions s JOIN users u ON u.id = s.user_id
        WHERE s.id = $1 AND s.user_id = $2 AND s.revoked_at IS NULL AND s.expires_at > now()
        LIMIT 1`,
       [payload.sid, payload.sub]
     );
-    const user = result.rows[0] as { id: string; email: string; displayName: string; createdAt: Date } | undefined;
+    const user = result.rows[0] as { id: string; email: string; displayName: string; role: "user" | "admin" | "super_admin"; createdAt: Date } | undefined;
     if (!user) return null;
-    return { id: user.id, email: user.email, displayName: user.displayName, createdAt: user.createdAt.toISOString() };
+    return { id: user.id, email: user.email, displayName: user.displayName, role: user.role, createdAt: user.createdAt.toISOString() };
   } catch {
     return null;
   }
