@@ -6,12 +6,31 @@ namespace TMSNext.Desktop;
 public partial class MainWindow : Window
 {
     private readonly ApiClient _api = new();
+    private readonly TokenStore _tokenStore = new();
     private bool _registerMode;
     private AuthResponse? _session;
 
     public MainWindow()
     {
         InitializeComponent();
+        Loaded += RestoreSession;
+    }
+
+    private async void RestoreSession(object sender, RoutedEventArgs e)
+    {
+        var savedToken = _tokenStore.ReadRefreshToken();
+        if (string.IsNullOrWhiteSpace(savedToken)) return;
+        try
+        {
+            _session = await _api.RefreshAsync(savedToken);
+            _tokenStore.SaveRefreshToken(_session.RefreshToken);
+            ShowDashboard(_session.User);
+        }
+        catch
+        {
+            _tokenStore.Clear();
+            MessageText.Text = "نشست قبلی معتبر نبود؛ لطفاً دوباره وارد شوید.";
+        }
     }
 
     private void Mode_Click(object sender, RoutedEventArgs e)
@@ -39,7 +58,7 @@ public partial class MainWindow : Window
             _session = _registerMode
                 ? await _api.RegisterAsync(email, password, DisplayNameInput.Text.Trim())
                 : await _api.LoginAsync(email, password);
-
+            _tokenStore.SaveRefreshToken(_session.RefreshToken);
             ShowDashboard(_session.User);
         }
         catch (Exception ex)
@@ -78,6 +97,7 @@ public partial class MainWindow : Window
         finally
         {
             _session = null;
+            _tokenStore.Clear();
             PasswordInput.Clear();
             DashboardView.Visibility = Visibility.Collapsed;
             AuthView.Visibility = Visibility.Visible;
