@@ -1,0 +1,9 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    { "idx": 0, "version": "7", "when": 1798416000000, "tag": "0000_initial", "breakpoints": true },
+    { "idx": 1, "version": "7", "when": 1798416060000, "tag": "0001_email_password_auth", "breakpoints": true },
+    { "idx": 2, "version": "7", "when": 1798416120000, "tag": "0002_user_roles", "breakpoints": true }
+  ]
+}
