@@ -40,6 +40,11 @@ function fromB64url(value: string): Uint8Array {
   const base64 = value.replace(/-/g, "+").replace(/_/g, "/") + "=".repeat((4 - value.length % 4) % 4);
   return Uint8Array.from(atob(base64), (char) => char.charCodeAt(0));
 }
+function toArrayBuffer(bytes: Uint8Array): ArrayBuffer {
+  const copy = new ArrayBuffer(bytes.byteLength);
+  new Uint8Array(copy).set(bytes);
+  return copy;
+}
 function randomToken(bytes = 48): string {
   const value = new Uint8Array(bytes);
   crypto.getRandomValues(value);
@@ -61,7 +66,7 @@ async function verifyPassword(password: string, stored: string): Promise<boolean
   const iterations = Number(iterationText);
   if (!Number.isSafeInteger(iterations) || iterations < 100_000 || iterations > 1_000_000) return false;
   const material = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveBits"]);
-  const bits = new Uint8Array(await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt: fromB64url(saltText), iterations }, material, 256));
+  const bits = new Uint8Array(await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt: toArrayBuffer(fromB64url(saltText)), iterations }, material, 256));
   const expected = fromB64url(hashText);
   if (bits.length !== expected.length) return false;
   let diff = 0;
@@ -82,7 +87,7 @@ async function verifyAccessToken(env: Env, token: string): Promise<Claims | null
     const parts = token.split(".");
     if (parts.length !== 3) return null;
     const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(env.AUTH_TOKEN_SECRET), { name: "HMAC", hash: "SHA-256" }, false, ["verify"]);
-    if (!await crypto.subtle.verify("HMAC", key, fromB64url(parts[2]!), new TextEncoder().encode(`${parts[0]}.${parts[1]}`))) return null;
+    if (!await crypto.subtle.verify("HMAC", key, toArrayBuffer(fromB64url(parts[2]!)), new TextEncoder().encode(`${parts[0]}.${parts[1]}`))) return null;
     const claims = JSON.parse(new TextDecoder().decode(fromB64url(parts[1]!))) as Claims;
     if (!claims.sub || !claims.sid || !claims.exp || claims.exp <= Math.floor(Date.now() / 1000)) return null;
     const session = await env.DB.prepare("SELECT id FROM sessions WHERE id = ? AND user_id = ? AND revoked_at IS NULL AND expires_at > ?").bind(claims.sid, claims.sub, new Date().toISOString()).first();
