@@ -16,6 +16,14 @@ This repository is in the foundation phase. The API, clients, and tunnel integra
 - `infra` — deployment and operational configuration
 - `docs` — architecture, roadmap, and security documentation
 
+## Local development
+
+- Start PostgreSQL: `docker compose -f infra/docker-compose.yml up -d`.
+- Install workspace dependencies from the repository root: `npm install`.
+- Start the API: `npm run dev:api`.
+- Start the admin console in another terminal: `npm run dev -w @tms-next/admin`.
+- Apply database migrations in order before using authentication or admin APIs. The Vite dev server proxies `/v1` requests to `http://127.0.0.1:8080` by default; set `API_PROXY_TARGET` to override it.
+
 ## Development principles
 
 - No committed secrets; use environment variables and secret management.
