@@ -1,15 +1,19 @@
 import { createHash, createHmac, randomBytes, randomUUID, scrypt, timingSafeEqual } from "node:crypto";
-import { promisify } from "node:util";
 import { pool } from "../db/client.js";
 import { env } from "../config/env.js";
 
-const scryptAsync = promisify(scrypt);
+const scryptAsync = (password: string, salt: Buffer, keyLength: number): Promise<Buffer> => new Promise((resolve, reject) => {
+  scrypt(password, salt, keyLength, { N: 32768, r: 8, p: 1, maxmem: 128 * 1024 * 1024 }, (error, derivedKey) => {
+    if (error) reject(error);
+    else resolve(derivedKey);
+  });
+});
 const ACCESS_TTL_SECONDS = 15 * 60;
 const REFRESH_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 
 async function hashPassword(password: string): Promise<string> {
   const salt = randomBytes(16);
-  const derived = await scryptAsync(password, salt, 64, { N: 32768, r: 8, p: 1, maxmem: 128 * 1024 * 1024 }) as Buffer;
+  const derived = await scryptAsync(password, salt, 64) as Buffer;
   return `scrypt$32768$8$1$${salt.toString("base64url")}$${derived.toString("base64url")}`;
 }
 
@@ -18,7 +22,7 @@ async function verifyPassword(password: string, encoded: string): Promise<boolea
   if (algorithm !== "scrypt" || n !== "32768" || r !== "8" || p !== "1" || !saltText || !hashText) return false;
   try {
     const expected = Buffer.from(hashText, "base64url");
-    const actual = await scryptAsync(password, Buffer.from(saltText, "base64url"), expected.length, { N: 32768, r: 8, p: 1, maxmem: 128 * 1024 * 1024 }) as Buffer;
+    const actual = await scryptAsync(password, Buffer.from(saltText, "base64url"), expected.length) as Buffer;
     return expected.length === actual.length && timingSafeEqual(expected, actual);
   } catch { return false; }
 }
