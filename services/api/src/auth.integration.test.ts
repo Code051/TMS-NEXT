@@ -96,7 +96,7 @@ describe.skipIf(!enabled)("email/password auth integration", () => {
       payload: { email, password }
     });
     expect(login.statusCode).toBe(200);
-    const loginTokens = login.json() as { accessToken: string; refreshToken: string; user: { id: string } };
+    const loginTokens = login.json() as { accessToken: string; refreshToken: string; user: { id: string; role: string } };
     expect(loginTokens.user.id).toBe(registration.user.id);
     expect(loginTokens.user.role).toBe("super_admin");
 
