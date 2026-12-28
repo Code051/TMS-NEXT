@@ -37,6 +37,34 @@ class SecureTokenStore(context: Context) {
         }
     }
 
+    fun saveSecret(name: String, value: String) {
+        require(name.matches(Regex("[a-z0-9_]{1,48}")))
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.ENCRYPT_MODE, getOrCreateKey())
+        val encrypted = cipher.iv + cipher.doFinal(value.toByteArray(Charsets.UTF_8))
+        preferences.edit().putString("secret_$name", Base64.encodeToString(encrypted, Base64.NO_WRAP)).apply()
+    }
+
+    fun readSecret(name: String): String? {
+        require(name.matches(Regex("[a-z0-9_]{1,48}")))
+        val encoded = preferences.getString("secret_$name", null) ?: return null
+        return try {
+            val encrypted = Base64.decode(encoded, Base64.NO_WRAP)
+            if (encrypted.size <= 12) return null
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(Cipher.DECRYPT_MODE, getOrCreateKey(), GCMParameterSpec(128, encrypted.copyOfRange(0, 12)))
+            String(cipher.doFinal(encrypted.copyOfRange(12, encrypted.size)), Charsets.UTF_8)
+        } catch (_: Exception) {
+            clearSecret(name)
+            null
+        }
+    }
+
+    fun clearSecret(name: String) {
+        require(name.matches(Regex("[a-z0-9_]{1,48}")))
+        preferences.edit().remove("secret_$name").apply()
+    }
+
     fun clear() {
         preferences.edit().remove("refresh").apply()
     }
