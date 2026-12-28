@@ -22,6 +22,9 @@ public sealed class ApiClient
     public Task<AuthResponse> RegisterAsync(string email, string password, string displayName, CancellationToken ct = default) =>
         PostAsync<AuthResponse>("v1/auth/register", new { email, password, displayName }, ct);
 
+    public Task<AuthResponse> RefreshAsync(string refreshToken, CancellationToken ct = default) =>
+        PostAsync<AuthResponse>("v1/auth/refresh", new { refreshToken }, ct);
+
     public async Task LogoutAsync(string refreshToken, CancellationToken ct = default)
     {
         using var response = await _http.PostAsJsonAsync("v1/auth/logout", new { refreshToken }, ct);
