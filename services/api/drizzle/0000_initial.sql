@@ -4,11 +4,22 @@ CREATE TYPE "public"."node_status" AS ENUM('provisioning', 'online', 'offline', 
 --> statement-breakpoint
 CREATE TABLE "users" (
   "id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
-  "phone_e164" varchar(20) NOT NULL,
-  "display_name" varchar(120),
+  "email" varchar(254) NOT NULL,
+  "password_hash" text NOT NULL,
+  "display_name" varchar(120) NOT NULL,
   "created_at" timestamp with time zone DEFAULT now() NOT NULL,
   "updated_at" timestamp with time zone DEFAULT now() NOT NULL,
-  CONSTRAINT "users_phone_e164_unique" UNIQUE("phone_e164")
+  CONSTRAINT "users_email_unique" UNIQUE("email")
+);
+--> statement-breakpoint
+CREATE TABLE "sessions" (
+  "id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+  "user_id" uuid NOT NULL REFERENCES "users"("id") ON DELETE cascade,
+  "refresh_token_hash" varchar(128) NOT NULL,
+  "expires_at" timestamp with time zone NOT NULL,
+  "revoked_at" timestamp with time zone,
+  "created_at" timestamp with time zone DEFAULT now() NOT NULL,
+  CONSTRAINT "sessions_refresh_token_hash_unique" UNIQUE("refresh_token_hash")
 );
 --> statement-breakpoint
 CREATE TABLE "devices" (
@@ -54,6 +65,10 @@ CREATE TABLE "audit_events" (
   "metadata" jsonb,
   "created_at" timestamp with time zone DEFAULT now() NOT NULL
 );
+--> statement-breakpoint
+CREATE INDEX "sessions_user_id_idx" ON "sessions" USING btree ("user_id");
+--> statement-breakpoint
+CREATE INDEX "sessions_expiry_idx" ON "sessions" USING btree ("expires_at");
 --> statement-breakpoint
 CREATE INDEX "devices_user_id_idx" ON "devices" USING btree ("user_id");
 --> statement-breakpoint
