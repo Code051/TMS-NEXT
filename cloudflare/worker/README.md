@@ -10,13 +10,13 @@ This directory contains the Cloudflare Workers control-plane API and D1 migratio
 ## One-time Cloudflare setup
 1. Create a D1 database named `tms-next-prod` in the Cloudflare dashboard (Workers & Pages → D1 SQL database → Create).
 2. Copy its database ID and replace the placeholder in `wrangler.toml`, or store it as GitHub Actions secret `CLOUDFLARE_D1_DATABASE_ID` (the deploy workflow replaces the placeholder at deploy time).
-3. Create a Cloudflare API token with Workers Scripts:Edit, Workers KV Storage:Edit (only if later enabled), D1:Edit, and Account Settings:Read permissions scoped to the intended account.
+3. Create a Cloudflare API token scoped to the intended account with Workers Scripts:Edit, Cloudflare Pages:Edit, D1:Edit, and Account Settings:Read permissions. KV permission is not currently required.
 4. Add these GitHub repository secrets:
    - `CLOUDFLARE_API_TOKEN`
    - `CLOUDFLARE_ACCOUNT_ID`
    - `CLOUDFLARE_D1_DATABASE_ID`
    - `TMS_AUTH_TOKEN_SECRET` (random secret of at least 32 bytes; generate locally, never commit it)
-5. Optionally add repository variable `TMS_API_BASE_URL` after the Worker has deployed, e.g. `https://tms-next-api.<your-subdomain>.workers.dev`.
+5. Add repository variable `TMS_API_BASE_URL` after the Worker has deployed, e.g. `https://tms-next-api.<your-subdomain>.workers.dev` (required for the admin console to call the API).
 6. Push to `main` or run the **Cloudflare Deploy** workflow manually.
 
 The workflow applies D1 migrations before deploying the Worker. It deploys the admin site to Pages. The first Pages deployment may require creating the Pages project once in the dashboard if the account does not allow Wrangler to create it automatically.
