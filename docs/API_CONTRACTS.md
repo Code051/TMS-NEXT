@@ -11,6 +11,8 @@ Authentication is email-and-password only. Phone numbers, SMS, and one-time code
 - `POST /v1/auth/refresh`: `{ "refreshToken" }`. Rotates the refresh token and returns a new access/refresh pair.
 - `POST /v1/auth/logout`: `{ "refreshToken" }`. Revokes the supplied refresh session.
 - `GET /v1/auth/me`: requires `Authorization: Bearer <accessToken>` and returns the current profile only if the token signature, expiry, and active database session are valid.
+- `GET /v1/admin/overview`: admin/super-admin only; returns aggregate user, node, online-node, and active-subscription counts.
+- `GET /v1/admin/nodes`: admin/super-admin only; returns the latest 200 node inventory records.
 - `GET /health/live`, `GET /health/ready`, and `GET /v1/meta` provide liveness, dependency readiness, and API metadata.
 
 Email addresses are trimmed and normalized to lowercase. Passwords are never stored or logged in plaintext. Password hashes use scrypt with a unique random salt and explicit cost parameters. Refresh tokens are random, stored only as SHA-256 hashes, and rotated transactionally. Access tokens are short-lived HS256 JWTs signed with a server-side secret.
@@ -22,7 +24,7 @@ Email addresses are trimmed and normalized to lowercase. Passwords are never sto
 - Production requires a unique `AUTH_TOKEN_SECRET` of at least 32 characters and a secured PostgreSQL connection.
 - Password recovery is not implemented yet; when added, it must use verified email with single-use, short-lived, hashed reset tokens. No SMS or phone verification.
 - Device revocation must invalidate associated refresh sessions; this integration is not implemented yet.
-- Admin endpoints require separate role checks and MFA; the admin authorization system is not implemented yet.
+- Admin endpoints check the database-backed `user` / `admin` / `super_admin` role. MFA is not implemented yet; admin accounts must be promoted manually by an operator through a protected database session.
 - VPN tunnel connectivity is a separate capability and requires device-level verification.
 
 ## Database migration
@@ -30,5 +32,6 @@ Email addresses are trimmed and normalized to lowercase. Passwords are never sto
 Run migrations in order against an empty development database:
 1. `0000_initial.sql` creates the initial scaffold.
 2. `0001_email_password_auth.sql` replaces phone identity with email/password and adds refresh sessions.
+3. `0002_user_roles.sql` adds the role column used by admin authorization.
 
 The second migration assumes the initial scaffold has no real user records. Back up any database with data before applying it.
