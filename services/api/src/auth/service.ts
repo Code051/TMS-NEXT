@@ -113,3 +113,36 @@ export async function rotateRefreshToken(refreshToken: string) {
 export async function revokeRefreshToken(refreshToken: string): Promise<void> {
   await pool.query("UPDATE sessions SET revoked_at = now() WHERE refresh_token_hash = $1 AND revoked_at IS NULL", [digest(refreshToken)]);
 }
+
+export async function authenticateAccessToken(token: string): Promise<{ id: string; email: string; displayName: string; createdAt: string } | null> {
+  const parts = token.split(".");
+  if (parts.length !== 3) return null;
+  const [headerPart, payloadPart, signaturePart] = parts;
+  if (!headerPart || !payloadPart || !signaturePart) return null;
+  try {
+    const header = JSON.parse(Buffer.from(headerPart, "base64url").toString("utf8")) as { alg?: string; typ?: string };
+    if (header.alg !== "HS256" || header.typ !== "JWT") return null;
+    const signingInput = `${headerPart}.${payloadPart}`;
+    const expected = createHmac("sha256", env.AUTH_TOKEN_SECRET).update(signingInput).digest();
+    const actual = Buffer.from(signaturePart, "base64url");
+    if (actual.length !== expected.length || !timingSafeEqual(actual, expected)) return null;
+    const payload = JSON.parse(Buffer.from(payloadPart, "base64url").toString("utf8")) as {
+      sub?: string; sid?: string; exp?: number; iat?: number;
+    };
+    if (typeof payload.sub !== "string" || typeof payload.sid !== "string" ||
+        typeof payload.exp !== "number" || payload.exp <= Math.floor(Date.now() / 1000) ||
+        typeof payload.iat !== "number" || payload.iat > Math.floor(Date.now() / 1000) + 60) return null;
+    const result = await pool.query(
+      `SELECT u.id, u.email, u.display_name AS "displayName", u.created_at AS "createdAt"
+       FROM sessions s JOIN users u ON u.id = s.user_id
+       WHERE s.id = $1 AND s.user_id = $2 AND s.revoked_at IS NULL AND s.expires_at > now()
+       LIMIT 1`,
+      [payload.sid, payload.sub]
+    );
+    const user = result.rows[0] as { id: string; email: string; displayName: string; createdAt: Date } | undefined;
+    if (!user) return null;
+    return { id: user.id, email: user.email, displayName: user.displayName, createdAt: user.createdAt.toISOString() };
+  } catch {
+    return null;
+  }
+}
