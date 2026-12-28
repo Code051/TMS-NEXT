@@ -65,3 +65,26 @@ describe("email and password authentication routes", () => {
     expect(response.json()).toMatchObject({ error: { code: "INVALID_INPUT" } });
   });
 });
+
+describe("authenticated profile endpoint", () => {
+  let app: FastifyInstance | undefined;
+  afterEach(async () => { await app?.close(); app = undefined; });
+
+  it("requires a bearer access token", async () => {
+    app = await buildApp({ databaseCheck: async () => undefined });
+    const response = await app.inject({ method: "GET", url: "/v1/auth/me" });
+    expect(response.statusCode).toBe(401);
+    expect(response.json()).toMatchObject({ error: { code: "UNAUTHORIZED" } });
+  });
+
+  it("rejects malformed bearer access tokens", async () => {
+    app = await buildApp({ databaseCheck: async () => undefined });
+    const response = await app.inject({
+      method: "GET",
+      url: "/v1/auth/me",
+      headers: { authorization: "Bearer not-a-jwt" }
+    });
+    expect(response.statusCode).toBe(401);
+    expect(response.json()).toMatchObject({ error: { code: "INVALID_SESSION" } });
+  });
+});
