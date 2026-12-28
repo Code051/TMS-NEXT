@@ -4,7 +4,7 @@ A clean-room, cross-platform VPN product for Android and Windows.
 
 ## Project status
 
-This repository is in the foundation phase. The API, clients, and tunnel integrations will be implemented and verified in staged increments. A UI state must never claim a VPN tunnel is connected unless the native tunnel reports a verified active connection.
+This repository is in the foundation phase. The email/password API, initial Persian admin console, and native Android/Windows authentication shells are under automated build verification. Native VPN tunnel engines, server agents, production deployment, and signed release packages are not complete yet. A UI state must never claim a VPN tunnel is connected unless the native tunnel reports a verified active connection.
 
 ## Planned workspace
 
