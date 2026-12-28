@@ -1,0 +1,84 @@
+package com.tmsnext.app
+
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONObject
+import java.io.IOException
+import java.util.concurrent.TimeUnit
+
+data class TmsUser(
+    val id: String,
+    val email: String,
+    val displayName: String,
+    val role: String
+)
+
+data class AuthSession(
+    val user: TmsUser,
+    val accessToken: String,
+    val refreshToken: String,
+    val expiresIn: Int
+)
+
+class AuthApi {
+    private val http = OkHttpClient.Builder()
+        .connectTimeout(12, TimeUnit.SECONDS)
+        .readTimeout(20, TimeUnit.SECONDS)
+        .build()
+    private val baseUrl = BuildConfig.API_BASE_URL.trimEnd('/')
+    private val jsonType = "application/json; charset=utf-8".toMediaType()
+
+    suspend fun login(email: String, password: String): AuthSession =
+        post("auth/login", JSONObject().put("email", email).put("password", password))
+
+    suspend fun register(email: String, password: String, displayName: String): AuthSession =
+        post("auth/register", JSONObject().put("email", email).put("password", password).put("displayName", displayName))
+
+    suspend fun refresh(refreshToken: String): AuthSession =
+        post("auth/refresh", JSONObject().put("refreshToken", refreshToken))
+
+    suspend fun logout(refreshToken: String) {
+        withContext(Dispatchers.IO) {
+            val body = JSONObject().put("refreshToken", refreshToken).toString().toRequestBody(jsonType)
+            val request = Request.Builder().url("$baseUrl/v1/auth/logout").post(body).build()
+            http.newCall(request).execute().use { response ->
+                if (!response.isSuccessful && response.code != 204) throw apiError(response.code, response.body?.string())
+            }
+        }
+    }
+
+    private suspend fun post(path: String, payload: JSONObject): AuthSession = withContext(Dispatchers.IO) {
+        val body = payload.toString().toRequestBody(jsonType)
+        val request = Request.Builder().url("$baseUrl/v1/$path").post(body).build()
+        http.newCall(request).execute().use { response ->
+            val raw = response.body?.string()
+            if (!response.isSuccessful) throw apiError(response.code, raw)
+            val root = JSONObject(raw ?: throw IOException("پاسخ سرور خالی است."))
+            val userJson = root.getJSONObject("user")
+            AuthSession(
+                user = TmsUser(
+                    id = userJson.getString("id"),
+                    email = userJson.getString("email"),
+                    displayName = userJson.getString("displayName"),
+                    role = userJson.optString("role", "user")
+                ),
+                accessToken = root.getString("accessToken"),
+                refreshToken = root.getString("refreshToken"),
+                expiresIn = root.optInt("expiresIn", 900)
+            )
+        }
+    }
+
+    private fun apiError(code: Int, raw: String?): IOException {
+        val message = try {
+            JSONObject(raw ?: "").getJSONObject("error").optString("message", "درخواست ناموفق بود.")
+        } catch (_: Exception) {
+            "خطای ارتباط با سرور ($code)"
+        }
+        return IOException(message)
+    }
+}
