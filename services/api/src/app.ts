@@ -203,7 +203,7 @@ export async function buildApp(options: AppOptions = {}): Promise<FastifyInstanc
     const actor = await authenticateAccessToken(authorization.slice(7));
     if (!actor) return reply.code(401).send({ error: { code: "INVALID_SESSION", message: "نشست معتبر نیست یا منقضی شده است." } });
     const result = await pool.query(
-      'SELECT id, device_name AS "deviceName", platform, status, last_seen_at AS "lastSeenAt", created_at AS "createdAt" FROM devices WHERE user_id = $1 ORDER BY created_at DESC',
+      'SELECT id, device_name AS "deviceName", platform, public_key AS "publicKey", status, last_seen_at AS "lastSeenAt", created_at AS "createdAt" FROM devices WHERE user_id = $1 ORDER BY created_at DESC',
       [actor.id]
     );
     return reply.send({ devices: result.rows });
