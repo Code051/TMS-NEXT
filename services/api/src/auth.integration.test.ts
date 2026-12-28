@@ -83,6 +83,30 @@ describe.skipIf(!enabled)("email/password auth integration", () => {
     );
     expect(audit.rows[0]?.action).toBe("node.created");
 
+    const enrolledDevice = await app.inject({
+      method: "POST",
+      url: "/v1/devices",
+      headers: { authorization: `Bearer ${registration.accessToken}` },
+      payload: { deviceName: "Integration Android", platform: "android", publicKey: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=" }
+    });
+    expect(enrolledDevice.statusCode).toBe(201);
+    expect(enrolledDevice.json().device).toMatchObject({ deviceName: "Integration Android", platform: "android", status: "pending" });
+
+    const listedDevices = await app.inject({
+      method: "GET",
+      url: "/v1/devices",
+      headers: { authorization: `Bearer ${registration.accessToken}` }
+    });
+    expect(listedDevices.statusCode).toBe(200);
+    expect(listedDevices.json().devices).toHaveLength(1);
+
+    const revokedDevice = await app.inject({
+      method: "DELETE",
+      url: `/v1/devices/${enrolledDevice.json().device.id}`,
+      headers: { authorization: `Bearer ${registration.accessToken}` }
+    });
+    expect(revokedDevice.statusCode).toBe(204);
+
     const badLogin = await app.inject({
       method: "POST",
       url: "/v1/auth/login",
