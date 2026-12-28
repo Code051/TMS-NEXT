@@ -11,4 +11,10 @@
 3. Install dependencies from the repository root: npm install.
 4. Start the API: npm run dev:api.
 
-GET /health/live checks process liveness. GET /health/ready requires a working database. Authentication and production tunnel control are not exposed in this initial foundation.
+## Authentication endpoints
+- `POST /v1/auth/register` — email, password (12+ characters), and display name.
+- `POST /v1/auth/login` — email and password.
+- `POST /v1/auth/refresh` — rotates a refresh token.
+- `POST /v1/auth/logout` — revokes the supplied refresh session.
+
+The API uses no SMS or OTP login. Production requires a unique AUTH_TOKEN_SECRET and a secured PostgreSQL connection. Run migrations before starting the API.
