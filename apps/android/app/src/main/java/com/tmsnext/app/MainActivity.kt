@@ -83,8 +83,13 @@ private fun TmsApp(api: AuthApi, tokenStore: SecureTokenStore, identityStore: Wi
             try {
                 val restored = api.refresh(saved)
                 tokenStore.save(restored.refreshToken)
-                ensureDeviceEnrollment(api, identityStore, restored)
                 session = restored
+                try {
+                    ensureDeviceEnrollment(api, identityStore, restored)
+                } catch (deviceError: Exception) {
+                    message = "ورود برقرار است؛ ثبت دستگاه انجام نشد: ${deviceError.message ?: "خطای نامشخص"}"
+                    messageIsError = true
+                }
             } catch (_: Exception) {
                 tokenStore.clear()
             }
