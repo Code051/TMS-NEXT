@@ -98,6 +98,7 @@ describe.skipIf(!enabled)("email/password auth integration", () => {
     expect(login.statusCode).toBe(200);
     const loginTokens = login.json() as { accessToken: string; refreshToken: string; user: { id: string } };
     expect(loginTokens.user.id).toBe(registration.user.id);
+    expect(loginTokens.user.role).toBe("super_admin");
 
     const refresh = await app.inject({
       method: "POST",
@@ -105,7 +106,8 @@ describe.skipIf(!enabled)("email/password auth integration", () => {
       payload: { refreshToken: registration.refreshToken }
     });
     expect(refresh.statusCode).toBe(200);
-    const rotated = refresh.json() as { accessToken: string; refreshToken: string };
+    const rotated = refresh.json() as { accessToken: string; refreshToken: string; user: { role: string } };
+    expect(rotated.user.role).toBe("super_admin");
 
     const replay = await app.inject({
       method: "POST",
