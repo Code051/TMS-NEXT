@@ -18,7 +18,7 @@ The API owns identity, device enrollment and revocation, subscription entitlemen
 PostgreSQL is the source of truth for durable application state. Secrets are injected at runtime. Client devices are untrusted; requests are authenticated, validated, rate-limited, and authorized server-side. Administrative operations require role checks and MFA before production use.
 
 ## Tunnel data plane
-The actual tunnel engine is a separately testable integration. Android must use `VpnService`; Windows must use a supported native tunnel adapter. Protocol choice and node provisioning must be validated before production deployment. No client may display Connected until the operating system tunnel is confirmed active and health checks pass.
+The selected protocol is WireGuard. Android will use the official `com.wireguard.android:tunnel` library through Android's `VpnService` lifecycle. Windows will integrate the official WireGuard embeddable tunnel service rather than binding directly to the lower-level WireGuardNT API. These are selected integration targets, not yet integrated or operational. The control plane must provision per-device keys/configurations and node agents before clients can connect. No client may display Connected until the operating system tunnel is confirmed active and health checks pass.
 
 ## Offline behavior
 Survival Mode can preserve local diagnostics and queue safe actions for later synchronization. It cannot create internet connectivity when the device has no underlying network.
