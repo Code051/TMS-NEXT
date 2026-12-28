@@ -10,6 +10,7 @@ Authentication is email-and-password only. Phone numbers, SMS, and one-time code
 - `POST /v1/auth/login`: `{ "email", "password" }`. Invalid email/password combinations return the same generic 401 response.
 - `POST /v1/auth/refresh`: `{ "refreshToken" }`. Rotates the refresh token and returns a new access/refresh pair.
 - `POST /v1/auth/logout`: `{ "refreshToken" }`. Revokes the supplied refresh session.
+- `GET /v1/auth/me`: requires `Authorization: Bearer <accessToken>` and returns the current profile only if the token signature, expiry, and active database session are valid.
 - `GET /health/live`, `GET /health/ready`, and `GET /v1/meta` provide liveness, dependency readiness, and API metadata.
 
 Email addresses are trimmed and normalized to lowercase. Passwords are never stored or logged in plaintext. Password hashes use scrypt with a unique random salt and explicit cost parameters. Refresh tokens are random, stored only as SHA-256 hashes, and rotated transactionally. Access tokens are short-lived HS256 JWTs signed with a server-side secret.
