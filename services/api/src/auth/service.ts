@@ -98,11 +98,11 @@ export async function rotateRefreshToken(refreshToken: string) {
     );
     if (updated.rowCount !== 1) { await client.query("ROLLBACK"); return null; }
     const userResult = await client.query(
-      "SELECT id, email, display_name AS \"displayName\", created_at AS \"createdAt\" FROM users WHERE id = $1",
+      "SELECT id, email, display_name AS \"displayName\", role, created_at AS \"createdAt\" FROM users WHERE id = $1",
       [session.user_id]
     );
     await client.query("COMMIT");
-    const user = userResult.rows[0] as { id: string; email: string; displayName: string; createdAt: Date };
+    const user = userResult.rows[0] as { id: string; email: string; displayName: string; role: "user" | "admin" | "super_admin"; createdAt: Date };
     return {
       user: { ...user, createdAt: user.createdAt.toISOString() },
       accessToken: createAccessToken(user.id, session.id),
