@@ -164,5 +164,69 @@ export async function buildApp(options: AppOptions = {}): Promise<FastifyInstanc
     return reply.code(204).send();
   });
 
+
+  // Device enrollment stores only the WireGuard public key. Private keys must remain on the client.
+  app.post("/v1/devices", { config: { rateLimit: { max: 10, timeWindow: "15 minutes" } } }, async (request, reply) => {
+    const authorization = request.headers.authorization;
+    if (!authorization?.startsWith("Bearer ")) return reply.code(401).send({ error: { code: "UNAUTHORIZED", message: "برای ادامه وارد حساب کاربری شوید." } });
+    const actor = await authenticateAccessToken(authorization.slice(7));
+    if (!actor) return reply.code(401).send({ error: { code: "INVALID_SESSION", message: "نشست معتبر نیست یا منقضی شده است." } });
+    const body = z.object({
+      deviceName: z.string().trim().min(2).max(120),
+      platform: z.enum(["android", "windows"]),
+      publicKey: z.string().regex(/^[A-Za-z0-9+/]{43}=$/, "Invalid WireGuard public key")
+    }).strict().safeParse(request.body);
+    if (!body.success) return reply.code(400).send({ error: { code: "INVALID_INPUT", message: "اطلاعات دستگاه یا کلید عمومی معتبر نیست." } });
+    try {
+      const count = await pool.query("SELECT count(*)::int AS total FROM devices WHERE user_id = $1 AND status <> 'revoked'", [actor.id]);
+      if ((count.rows[0] as { total: number }).total >= 5) return reply.code(409).send({ error: { code: "DEVICE_LIMIT_REACHED", message: "حداکثر ۵ دستگاه فعال مجاز است." } });
+      const inserted = await pool.query(
+        'INSERT INTO devices (user_id, device_name, platform, public_key, status) VALUES ($1, $2, $3, $4, \'pending\') RETURNING id, device_name AS "deviceName", platform, status, created_at AS "createdAt"',
+        [actor.id, body.data.deviceName, body.data.platform, body.data.publicKey]
+      );
+      const device = inserted.rows[0];
+      await pool.query(
+        "INSERT INTO audit_events (actor_user_id, action, resource_type, resource_id, metadata) VALUES ($1, 'device.enrolled', 'device', $2, $3)",
+        [actor.id, (device as { id: string }).id, JSON.stringify({ platform: body.data.platform })]
+      );
+      return reply.code(201).send({ device });
+    } catch (error) {
+      if (typeof error === "object" && error !== null && "code" in error && error.code === "23505") return reply.code(409).send({ error: { code: "DEVICE_KEY_EXISTS", message: "این کلید عمومی قبلاً ثبت شده است." } });
+      request.log.error({ err: error }, "Device enrollment failed");
+      return reply.code(500).send({ error: { code: "DEVICE_ENROLLMENT_FAILED", message: "ثبت دستگاه انجام نشد." } });
+    }
+  });
+
+  app.get("/v1/devices", async (request, reply) => {
+    const authorization = request.headers.authorization;
+    if (!authorization?.startsWith("Bearer ")) return reply.code(401).send({ error: { code: "UNAUTHORIZED", message: "برای ادامه وارد حساب کاربری شوید." } });
+    const actor = await authenticateAccessToken(authorization.slice(7));
+    if (!actor) return reply.code(401).send({ error: { code: "INVALID_SESSION", message: "نشست معتبر نیست یا منقضی شده است." } });
+    const result = await pool.query(
+      'SELECT id, device_name AS "deviceName", platform, status, last_seen_at AS "lastSeenAt", created_at AS "createdAt" FROM devices WHERE user_id = $1 ORDER BY created_at DESC',
+      [actor.id]
+    );
+    return reply.send({ devices: result.rows });
+  });
+
+  app.delete("/v1/devices/:deviceId", async (request, reply) => {
+    const authorization = request.headers.authorization;
+    if (!authorization?.startsWith("Bearer ")) return reply.code(401).send({ error: { code: "UNAUTHORIZED", message: "برای ادامه وارد حساب کاربری شوید." } });
+    const actor = await authenticateAccessToken(authorization.slice(7));
+    if (!actor) return reply.code(401).send({ error: { code: "INVALID_SESSION", message: "نشست معتبر نیست یا منقضی شده است." } });
+    const params = z.object({ deviceId: z.string().uuid() }).safeParse(request.params);
+    if (!params.success) return reply.code(400).send({ error: { code: "INVALID_INPUT", message: "شناسه دستگاه معتبر نیست." } });
+    const result = await pool.query(
+      "UPDATE devices SET status = 'revoked' WHERE id = $1 AND user_id = $2 AND status <> 'revoked' RETURNING id",
+      [params.data.deviceId, actor.id]
+    );
+    if (result.rowCount !== 1) return reply.code(404).send({ error: { code: "DEVICE_NOT_FOUND", message: "دستگاه پیدا نشد." } });
+    await pool.query(
+      "INSERT INTO audit_events (actor_user_id, action, resource_type, resource_id) VALUES ($1, 'device.revoked', 'device', $2)",
+      [actor.id, params.data.deviceId]
+    );
+    return reply.code(204).send();
+  });
+
   return app;
 }
