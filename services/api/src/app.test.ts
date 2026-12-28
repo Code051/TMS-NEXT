@@ -107,3 +107,19 @@ describe("admin API access gate", () => {
     expect(response.json()).toMatchObject({ error: { code: "UNAUTHORIZED" } });
   });
 });
+
+describe("admin node provisioning access gate", () => {
+  let app: FastifyInstance | undefined;
+  afterEach(async () => { await app?.close(); app = undefined; });
+
+  it("does not allow anonymous node creation", async () => {
+    app = await buildApp({ databaseCheck: async () => undefined });
+    const response = await app.inject({
+      method: "POST",
+      url: "/v1/admin/nodes",
+      payload: { code: "eu-01", displayName: "Europe 01", regionCode: "EU" }
+    });
+    expect(response.statusCode).toBe(401);
+    expect(response.json()).toMatchObject({ error: { code: "UNAUTHORIZED" } });
+  });
+});
