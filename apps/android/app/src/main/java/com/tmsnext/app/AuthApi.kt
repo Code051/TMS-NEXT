@@ -31,7 +31,13 @@ class AuthApi {
         .connectTimeout(12, TimeUnit.SECONDS)
         .readTimeout(20, TimeUnit.SECONDS)
         .build()
-    private val baseUrl = BuildConfig.API_BASE_URL.trimEnd('/')
+    private val baseUrl = BuildConfig.API_BASE_URL.trim().trimEnd('/')
+
+    private fun requireApiBaseUrl() {
+        if (baseUrl.isBlank() || !baseUrl.startsWith("https://")) {
+            throw IOException("آدرس امن سرویس TMS NEXT هنوز در نسخه برنامه تنظیم نشده است.")
+        }
+    }
     private val jsonType = "application/json; charset=utf-8".toMediaType()
 
     suspend fun login(email: String, password: String): AuthSession =
@@ -53,7 +59,7 @@ class AuthApi {
         }
     }
 
-    suspend fun listDevices(accessToken: String): List<EnrolledDevice> = withContext(Dispatchers.IO) {
+    suspend fun listDevices(accessToken: String): List<EnrolledDevice> = withContext(Dispatchers.IO) {\n        requireApiBaseUrl()
         val request = Request.Builder()
             .url("$baseUrl/v1/devices")
             .header("Authorization", "Bearer $accessToken")
@@ -103,6 +109,7 @@ class AuthApi {
         }
 
     private suspend fun post(path: String, payload: JSONObject): AuthSession = withContext(Dispatchers.IO) {
+        requireApiBaseUrl()
         val body = payload.toString().toRequestBody(jsonType)
         val request = Request.Builder().url("$baseUrl/v1/$path").post(body).build()
         http.newCall(request).execute().use { response ->
