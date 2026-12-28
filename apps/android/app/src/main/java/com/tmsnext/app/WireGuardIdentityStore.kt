@@ -27,5 +27,9 @@ class WireGuardIdentityStore(context: Context) {
         )
     }
 
+    fun deviceId(): String? = secureStore.readSecret("wg_device_id")
+
+    fun saveDeviceId(id: String) = secureStore.saveSecret("wg_device_id", id)
+
     fun clear() = secureStore.clearSecret(storageKey)
 }
