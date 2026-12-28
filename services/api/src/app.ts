@@ -3,7 +3,7 @@ import helmet from "@fastify/helmet";
 import rateLimit from "@fastify/rate-limit";
 import { z } from "zod";
 import { env } from "./config/env.js";
-import { checkDatabase } from "./db/client.js";
+import { checkDatabase, pool } from "./db/client.js";
 import { authenticateAccessToken, loginWithPassword, registerWithPassword, revokeRefreshToken, rotateRefreshToken } from "./auth/service.js";
 
 const emailSchema = z.string().trim().email().max(254).transform((value) => value.toLowerCase());
@@ -89,6 +89,32 @@ export async function buildApp(options: AppOptions = {}): Promise<FastifyInstanc
     const user = await authenticateAccessToken(authorization.slice(7));
     if (!user) return reply.code(401).send({ error: { code: "INVALID_SESSION", message: "نشست معتبر نیست یا منقضی شده است." } });
     return reply.send({ user });
+  });
+
+  app.get("/v1/admin/overview", async (request, reply) => {
+    const authorization = request.headers.authorization;
+    if (!authorization?.startsWith("Bearer ")) return reply.code(401).send({ error: { code: "UNAUTHORIZED", message: "برای ادامه وارد حساب کاربری شوید." } });
+    const actor = await authenticateAccessToken(authorization.slice(7));
+    if (!actor) return reply.code(401).send({ error: { code: "INVALID_SESSION", message: "نشست معتبر نیست یا منقضی شده است." } });
+    if (actor.role !== "admin" && actor.role !== "super_admin") return reply.code(403).send({ error: { code: "FORBIDDEN", message: "دسترسی مدیر لازم است." } });
+    const result = await pool.query(`
+      SELECT
+        (SELECT count(*)::int FROM users) AS "totalUsers",
+        (SELECT count(*)::int FROM nodes) AS "totalNodes",
+        (SELECT count(*)::int FROM nodes WHERE status = 'online') AS "onlineNodes",
+        (SELECT count(*)::int FROM subscriptions WHERE status = 'active' AND expires_at > now()) AS "activeSubscriptions"
+    `);
+    return reply.send({ overview: result.rows[0] });
+  });
+
+  app.get("/v1/admin/nodes", async (request, reply) => {
+    const authorization = request.headers.authorization;
+    if (!authorization?.startsWith("Bearer ")) return reply.code(401).send({ error: { code: "UNAUTHORIZED", message: "برای ادامه وارد حساب کاربری شوید." } });
+    const actor = await authenticateAccessToken(authorization.slice(7));
+    if (!actor) return reply.code(401).send({ error: { code: "INVALID_SESSION", message: "نشست معتبر نیست یا منقضی شده است." } });
+    if (actor.role !== "admin" && actor.role !== "super_admin") return reply.code(403).send({ error: { code: "FORBIDDEN", message: "دسترسی مدیر لازم است." } });
+    const result = await pool.query('SELECT id, code, display_name AS "displayName", region_code AS "regionCode", status, endpoint_host AS "endpointHost", created_at AS "createdAt" FROM nodes ORDER BY created_at DESC LIMIT 200');
+    return reply.send({ nodes: result.rows });
   });
 
   app.post("/v1/auth/logout", async (request, reply) => {
